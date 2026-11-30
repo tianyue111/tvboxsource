@@ -1,7 +1,7 @@
 {
-  "updated": "2026-11-29 01:22:08",
-  "sources_available": 89,
-  "collect_available": 28,
+  "updated": "2026-11-30 01:58:37",
+  "sources_available": 90,
+  "collect_available": 33,
   "sites_full": 582,
   "spider": "https://gh-proxy.org/https://raw.githubusercontent.com/tianyue111/tvboxsource/main/spider/custom_spider.jar",
   "spider_cn": "https://gh-proxy.org/https://raw.githubusercontent.com/tianyue111/tvboxsource/main/spider/custom_spider.jar",
@@ -12,7 +12,7 @@
   "sites_adult": 89,
   "lives_nonadult": 87,
   "lives_adult": 19,
-  "unsupported_spider_sites_removed": 1328,
+  "unsupported_spider_sites_removed": 1333,
   "disallowed_type_sites_removed": 0,
-  "ad_keyword_sites_removed": 14
+  "ad_keyword_sites_removed": 16
 }
