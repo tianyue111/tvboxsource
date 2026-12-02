@@ -1,18 +1,18 @@
 {
-  "updated": "2026-12-01 09:25:03",
-  "sources_available": 88,
-  "collect_available": 30,
-  "sites_full": 585,
+  "updated": "2026-12-02 16:14:11",
+  "sources_available": 90,
+  "collect_available": 33,
+  "sites_full": 586,
   "spider": "https://gh-proxy.org/https://raw.githubusercontent.com/tianyue111/tvboxsource/main/spider/custom_spider.jar",
   "spider_cn": "https://gh-proxy.org/https://raw.githubusercontent.com/tianyue111/tvboxsource/main/spider/custom_spider.jar",
   "proxy_prefix": "https://gh-proxy.org/",
   "spider_kind": "clean-catvodspider",
   "spider_classes": 119,
-  "sites_nonadult": 496,
+  "sites_nonadult": 497,
   "sites_adult": 89,
   "lives_nonadult": 87,
   "lives_adult": 19,
-  "unsupported_spider_sites_removed": 1332,
+  "unsupported_spider_sites_removed": 1329,
   "disallowed_type_sites_removed": 0,
-  "ad_keyword_sites_removed": 14
+  "ad_keyword_sites_removed": 15
 }
