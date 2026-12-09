@@ -1,6 +1,6 @@
 {
-  "updated": "2026-12-08 06:46:20",
-  "sources_available": 86,
+  "updated": "2026-12-09 04:50:51",
+  "sources_available": 87,
   "collect_available": 28,
   "sites_full": 588,
   "spider": "https://gh-proxy.org/https://raw.githubusercontent.com/tianyue111/tvboxsource/main/spider/custom_spider.jar",
@@ -12,7 +12,7 @@
   "sites_adult": 89,
   "lives_nonadult": 87,
   "lives_adult": 19,
-  "unsupported_spider_sites_removed": 1338,
+  "unsupported_spider_sites_removed": 1343,
   "disallowed_type_sites_removed": 0,
   "ad_keyword_sites_removed": 15
 }
