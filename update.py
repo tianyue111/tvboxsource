@@ -76,6 +76,19 @@ else:
     SPIDER_URL = ""
 SPIDER_ENABLED = bool(SPIDER_URL)
 
+# 固定首页：豆瓣推荐（热门电影/剧集/综艺/榜单）
+# 只有加载干净 JAR 的配置才会插入；简洁版 tvbox.json 无 JAR，不含此首页。
+HOME_SITE = {
+    "key": "douban_home",
+    "name": "🎬 豆瓣首页",
+    "type": 3,
+    "api": "csp_Douban",
+    "searchable": 0,
+    "quickSearch": 0,
+    "filterable": 1,
+    "changeable": 0,
+}
+
 # 国内 GitHub 代理前缀（只用于 *_cn.json 变体，默认文件保持 raw 地址不变）
 PROXY_PREFIX = os.environ.get("PROXY_PREFIX", "https://gh-proxy.org/").strip()
 if PROXY_PREFIX and not PROXY_PREFIX.endswith("/"):
@@ -295,6 +308,23 @@ def to_cn_config(cfg: dict) -> dict:
     for k, v in cfg.items():
         out[k] = proxy_github(v) if k == "spider" else proxy_deep(v)
     return out
+
+
+def build_home_site() -> dict:
+    """构建固定的豆瓣首页站点，ext 指向本仓库的过滤配置。"""
+    site = dict(HOME_SITE)
+    base = _base_url()
+    site["ext"] = (base + "spider/douban.json") if base else "./spider/douban.json"
+    return site
+
+
+def pin_home_site(sites: list):
+    """把豆瓣首页固定到站点列表第一位；不支持 Douban 类时原样返回。"""
+    if not (SPIDER_ENABLED and "Douban" in SPIDER_CLASSES):
+        return sites, False
+    sites = [s for s in sites if s.get("api") != "csp_Douban"]
+    sites.insert(0, build_home_site())
+    return sites, True
 
 
 def looks_like_binary_plugin(value) -> bool:
@@ -795,6 +825,11 @@ def main() -> int:
         s.pop("_speed", None)
         s.pop("_speed_ttfb", None)
 
+    # 固定豆瓣首页到第一位，客户端默认打开它就是热门电影/分类页面
+    all_sites, home_added = pin_home_site(all_sites)
+    if home_added:
+        print(f"  固定首页: {HOME_SITE['name']} (csp_Douban, 热门电影/剧集/综艺/榜单)")
+
     # 成人 / 非成人分类（用于额外输出两个分类配置）
     adult_sites = [s for s in all_sites if is_adult_item(s)]
     nonadult_sites = [s for s in all_sites if not is_adult_item(s)]
@@ -909,6 +944,7 @@ def main() -> int:
     meta = {"updated": ts, "sources_available": len(avail),
             "collect_available": len(collect_results),
             "sites_full": len(all_sites), "spider": SPIDER_URL,
+            "homepage": HOME_SITE["name"] if home_added else "",
             "spider_cn": proxy_github(SPIDER_URL),
             "proxy_prefix": PROXY_PREFIX,
             "spider_kind": "clean-catvodspider",

@@ -44,7 +44,7 @@ def sync_spider() -> None:
         return
     try:
         os.makedirs(dst, exist_ok=True)
-        for name in ("custom_spider.jar", "custom_spider.jar.md5"):
+        for name in ("custom_spider.jar", "custom_spider.jar.md5", "douban.json"):
             s = os.path.join(src, name)
             if os.path.exists(s):
                 shutil.copy2(s, os.path.join(dst, name))

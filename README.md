@@ -48,6 +48,23 @@
 [`spider/custom_spider.jar`](./spider/README.md)，它由公开源码构建，不包含 `wexguard`
 或任何“扫码/看广告激活”逻辑。
 
+## 固定首页（豆瓣推荐）
+
+`tvbox_full.json`、`tvbox_nonadult.json` 及其 `*_cn.json` 版本，**站点列表第一位固定为
+`🎬 豆瓣首页`**，使用干净 JAR 的 `csp_Douban`，打开就是：
+
+- 热门电影
+- 热播剧集
+- 热播综艺
+- 电影筛选 / 电视筛选
+- 电影榜单 / 电视剧榜单
+
+过滤配置来自 [`spider/douban.json`](./spider/douban.json)。
+
+> `tvbox.json` 简洁版不带 JAR，所以没有豆瓣首页；需要首页请用全量版或非成人版。
+> `tvbox_adult.json` 只保留成人内容，不包含豆瓣首页。
+> 如果客户端仍停留在上次选中的站点，手动切到「豆瓣首页」或清除应用数据即可。
+
 ---
 
 ## 二、方案 A：GitHub Actions 全自动（推荐，零成本）
@@ -258,6 +275,7 @@ https://example.com/tvbox.json
 | `sources.txt` | 源清单（自行维护） |
 | `spider/custom_spider.jar` | 干净 CatVodSpider JAR（公开源码构建，无扫码广告） |
 | `spider/README.md` | JAR 的来源、MD5、更新方法 |
+| `spider/douban.json` | 豆瓣首页的筛选配置 |
 | `tvbox.json` | 简洁版（type 0/1，最快采集站，无 JAR） |
 | `tvbox_full.json` | 全部站点（采集 + 干净爬虫） |
 | `tvbox_nonadult.json` | 非成人全部 |
