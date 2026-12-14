@@ -1,7 +1,7 @@
 {
-  "updated": "2026-12-13 16:41:26",
-  "sources_available": 89,
-  "collect_available": 29,
+  "updated": "2026-12-14 08:59:24",
+  "sources_available": 90,
+  "collect_available": 23,
   "sites_full": 580,
   "spider": "https://raw.githubusercontent.com/tianyue111/tvboxsource/main/spider/custom_spider.jar",
   "homepage": "🎬 豆瓣首页",
@@ -13,7 +13,7 @@
   "sites_adult": 89,
   "lives_nonadult": 89,
   "lives_adult": 19,
-  "unsupported_spider_sites_removed": 1337,
+  "unsupported_spider_sites_removed": 1331,
   "disallowed_type_sites_removed": 0,
-  "ad_keyword_sites_removed": 16
+  "ad_keyword_sites_removed": 15
 }
