@@ -1,104 +1,104 @@
-# 自动更新于 2026-12-19 01:24:19（本文件由 update.py 真实测速后自动生成，按延迟从快到慢排序）
+# 自动更新于 2026-12-19 23:08:10（本文件由 update.py 真实测速后自动生成，按延迟从快到慢排序）
 # 格式: [延迟ms] 名称，下一行 URL
 
-[100ms] ok
-https://gist.githubusercontent.com/ph7368/20ee6c7b64d77d82f8f4162cdd04ad61/raw/gistfile1.txt
-
-[116ms] noimank
-https://gitlab.com/noimank/tvbox/-/raw/main/tvbox1.json
-
-[151ms] clun.top
-https://clun.top/fun.json
-
-[170ms] 111
+[68ms] 111
 https://raw.githubusercontent.com/wwb521/live/refs/heads/main/video.json
 
-[191ms] apple
+[71ms] apple
 https://raw.githubusercontent.com/supermeguo/BoxRes/main/Myuse/catcr.json
 
-[195ms] 我
+[77ms] 我
 https://dxawi.github.io/0/0.json
 
-[197ms] 5
-https://gh-proxy.org/https://raw.github.com/tly824/TM-TY/main/8.10.json
+[110ms] noimank
+https://gitlab.com/noimank/tvbox/-/raw/main/tvbox1.json
 
-[218ms] 饭太硬
-https://qist.wyfc.qzz.io/fty.json
+[124ms] clun.top
+https://clun.top/fun.json
 
-[219ms] 潇洒
-https://qist.wyfc.qzz.io/xiaosa/api.json
-
-[220ms] 我的
-https://gh-proxy.org/https://raw.githubusercontent.com/ggrrttyyiii/CatVodSpider/refs/heads/main/json/demo.json
-
-[221ms] vv
-https://qist.wyfc.qzz.io/jsm.json
-
-[277ms] 荐片
+[134ms] 荐片
 https://tv.203511.xyz/0821.json
 
-[288ms] 我的
+[141ms] vv
+https://qist.wyfc.qzz.io/jsm.json
+
+[154ms] 饭太硬
+https://qist.wyfc.qzz.io/fty.json
+
+[158ms] 我的
+https://gh-proxy.org/https://raw.githubusercontent.com/ggrrttyyiii/CatVodSpider/refs/heads/main/json/demo.json
+
+[186ms] 潇洒
+https://qist.wyfc.qzz.io/xiaosa/api.json
+
+[198ms] ok
+https://gist.githubusercontent.com/ph7368/20ee6c7b64d77d82f8f4162cdd04ad61/raw/gistfile1.txt
+
+[201ms] 5
+https://gh-proxy.org/https://raw.github.com/tly824/TM-TY/main/8.10.json
+
+[205ms] 我的
 https://gh-proxy.org/raw.githubusercontent.com/bin1site1/bin1site1.github.io/refs/heads/main/OS.json
 
-[309ms] my interface
-http://124.223.214.31:8/api.json
-
-[365ms] 【8月8日】最新【影视仓】高清【1080P】高速接口地址【支持弹幕】
-http://124.223.214.31:16/8888
-
-[425ms] 王二小
-https://9280.kstore.vip/newwex.json
-
-[437ms] 123
-http://47.96.82.41:5188/rose/18/xgg.json
-
-[501ms] 直播
+[390ms] 直播
 https://mpimg.cn/text.php?hash=aeada10283cf466c508e6b05b5a11719
 
-[534ms] 大嗷呜
-https://9763.kstore.vip/aowu.json
+[437ms] my interface
+http://124.223.214.31:8/api.json
 
-[534ms] 牛二
-https://9280.kstore.space/newwex.json
-
-[579ms] 1
+[454ms] 1
 https://9280.kstore.vip/aiwex.json
 
-[594ms] 1
+[460ms] 123
+http://47.96.82.41:5188/rose/18/xgg.json
+
+[478ms] 【8月8日】最新【影视仓】高清【1080P】高速接口地址【支持弹幕】
+http://124.223.214.31:16/8888
+
+[500ms] 大嗷呜
+https://9763.kstore.vip/aowu.json
+
+[565ms] 王二小
+https://9280.kstore.vip/newwex.json
+
+[675ms] 1
 http://8.138.7.223/tv.txt
 
-[608ms] 软件
+[703ms] 软件
 http://47.96.82.41:5188/api.json
 
-[678ms] 9280.kstore.space
-https://9280.kstore.space/wex.json
-
-[795ms] www.ls660.com
-https://www.ls660.com/TV/feimao.json
-
-[886ms] 俊哥接口
-http://home.jundie.top:81/top98.json
-
-[1058ms] tvbox放飞
-https://jinenge.us.kg/app/tvbox/tvbox.json
-
-[1083ms] 1
-https://700sjro44343.vicp.fun/vip/vip/tv.json
-
-[1156ms] 接口
-https://android.lushunming.qzz.io/json/index.json
-
-[1253ms] 00000
+[766ms] 00000
 https://d.kstore.dev/download/14782/%E5%BD%B1%E8%A7%86%E4%BB%93.json
 
-[1328ms] 御制(无采集)-加速
-https://yqx.imgos.cn/yqx/tv/yqx2.json
+[883ms] 9280.kstore.space
+https://9280.kstore.space/wex.json
 
-[1361ms] 金鹰
-http://550.3vcn.work/wdjyys.json
+[906ms] 牛二
+https://9280.kstore.space/newwex.json
 
-[1670ms] 二月红接口
+[1005ms] 俊哥接口
+http://home.jundie.top:81/top98.json
+
+[1064ms] tvbox放飞
+https://jinenge.us.kg/app/tvbox/tvbox.json
+
+[1552ms] 二月红接口
 https://700sjro44343.vicp.fun/eggp/0211/tv.json
 
-[13009ms] 2
+[1852ms] 1
+https://700sjro44343.vicp.fun/vip/vip/tv.json
+
+[1872ms] 金鹰
+http://550.3vcn.work/wdjyys.json
+
+[2075ms] 御制(无采集)-加速
+https://yqx.imgos.cn/yqx/tv/yqx2.json
+
+[2120ms] 接口
+https://android.lushunming.qzz.io/json/index.json
+
+[3858ms] www.ls660.com
+https://www.ls660.com/TV/feimao.json
+
+[4567ms] 2
 https://gitee.com/fuleishu/fulei/raw/master/fuleixyx.json
