@@ -50,7 +50,15 @@ MAX_COLLECT = int(os.environ.get("MAX_COLLECT", "80"))   # 最多对多少个采
 SIMPLE_LIMIT = int(os.environ.get("SIMPLE_LIMIT", "10"))  # 简洁版保留多少个站
 WORKERS = int(os.environ.get("WORKERS", "16"))            # 并发线程数
 DISCOVER = os.environ.get("DISCOVER", "1") == "1"         # 是否自动发现新源
-DISCOVER_LIMIT = int(os.environ.get("DISCOVER_LIMIT", "80"))
+DISCOVER_LIMIT = int(os.environ.get("DISCOVER_LIMIT", "120"))  # 自动发现新源总上限
+DISCOVER_ROUNDS = int(os.environ.get("DISCOVER_ROUNDS", "2"))  # 递归发现轮数
+# 每次运行后是否把真实测速后的可用源写回 sources.txt（供下一天任务作为基础）
+WRITE_SOURCES = os.environ.get("WRITE_SOURCES", "1") != "0"
+SOURCES_KEEP = int(os.environ.get("SOURCES_KEEP", str(MAX_SOURCES)))
+# 单源真实延迟上限(ms)，<=0 表示不限制；最终仍按延迟从快到慢排序
+MAX_SOURCE_LATENCY_MS = int(os.environ.get("MAX_SOURCE_LATENCY_MS", "15000"))
+# 可用源太少时（例如网络异常）不覆盖 sources.txt，避免把可靠清单清空
+MIN_SOURCES_KEEP = int(os.environ.get("MIN_SOURCES_KEEP", "3"))
 
 # 置顶采集站(按关键字匹配 api 域名), 会排在最前面
 PINNED = [x for x in os.environ.get("PINNED", "suoniapi.com,360zy.com").split(",") if x]
@@ -157,7 +165,10 @@ def fetch(url: str, timeout: int = TIMEOUT, via_proxy: bool = False,
     for attempt in range(retries):
         t0 = time.perf_counter()
         try:
-            req = urllib.request.Request(target, headers={"User-Agent": UA, "Accept": "*/*"})
+            req = urllib.request.Request(target, headers={
+                "User-Agent": UA, "Accept": "*/*",
+                "Cache-Control": "no-cache", "Pragma": "no-cache",
+            })
             with urllib.request.urlopen(req, timeout=timeout, context=_SSL) as r:
                 if max_bytes:
                     body = r.read(max_bytes)
@@ -601,15 +612,76 @@ def load_seed(path: str):
     return res
 
 
+def is_config_like(data) -> bool:
+    """是否是有效 TVBox 配置（含站点/直播/解析/多仓之一）。"""
+    if not isinstance(data, dict):
+        return False
+    for key in ("sites", "lives", "parses", "storeHouse"):
+        v = data.get(key)
+        if isinstance(v, list) and len(v) > 0:
+            return True
+    return False
+
+
 def discover_from(data, source_url: str):
-    """从多仓配置(storeHouse)中发现新的源地址。"""
+    """从多仓配置(storeHouse / urls / sources / repos)中发现新的源地址。"""
     found = []
+
+    def add(name, u):
+        if not isinstance(u, str):
+            return
+        u = u.strip()
+        if not u.startswith(("http://", "https://")):
+            return
+        if is_blocked_url(u) or looks_like_binary_plugin(u):
+            return
+        nm = str(name or urlparse(u).netloc).strip() or urlparse(u).netloc
+        found.append((nm, u))
+
+    def parse_items(items):
+        if not isinstance(items, list):
+            return
+        for item in items:
+            if isinstance(item, dict):
+                u = (item.get("sourceUrl") or item.get("url")
+                     or item.get("configUrl") or "")
+                nm = (item.get("sourceName") or item.get("name")
+                      or item.get("title") or "")
+                add(nm, u)
+            elif isinstance(item, str):
+                add("", item)
+
     if isinstance(data, dict):
-        for item in (data.get("storeHouse") or []):
-            u = item.get("sourceUrl") or item.get("url") or ""
-            if isinstance(u, str) and u.startswith("http") and not is_blocked_url(u):
-                found.append((item.get("sourceName") or urlparse(u).netloc, u))
+        for key in ("storeHouse", "sources", "urls", "repos", "sourceList"):
+            parse_items(data.get(key))
+    elif isinstance(data, list):
+        parse_items(data)
     return found
+
+
+def write_sources(path: str, items, ts: str) -> bool:
+    """把真实测速后的可用源按延迟从低到高写回 sources.txt。"""
+    if not items:
+        return False
+    lines = [
+        f"# 自动更新于 {ts}（本文件由 update.py 真实测速后自动生成，按延迟从快到慢排序）",
+        "# 格式: [延迟ms] 名称，下一行 URL",
+        "",
+    ]
+    for name, url, ms in items:
+        safe_name = re.sub(r"\s+", " ", str(name or urlparse(url).netloc)).strip()
+        safe_name = re.sub(r"^\[[^\]]*\]\s*", "", safe_name)
+        if not safe_name or safe_name.startswith(("http://", "https://")):
+            safe_name = urlparse(url).netloc
+        lines.append(f"[{int(ms)}ms] {safe_name}")
+        lines.append(url)
+        lines.append("")
+    content = "\n".join(lines).rstrip() + "\n"
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding="utf-8", newline="\n") as f:
+        f.write(content)
+    os.replace(tmp, path)
+    return True
 
 
 # ────────────────────────────── 主流程 ──────────────────────────────
@@ -621,53 +693,88 @@ def main() -> int:
     seed = load_seed(SEED_FILE)[:MAX_SOURCES]
     print(f"  种子源清单: {len(seed)} 个 (上限 {MAX_SOURCES})")
 
-    # ── 1. 并发测延迟 + 抓取 ──
+    # ── 1. 并发真实测延迟 + 抓取（只保留有效 TVBox 配置源） ──
     avail, discovered = [], []
 
     def check(item):
         name, url = item
-        st, body, ms = fetch(url, timeout=10, max_bytes=3 * 1024 * 1024)
+        if is_blocked_url(url):
+            return None
+        st, body, ms = fetch(url, timeout=10, max_bytes=3 * 1024 * 1024, retries=2)
         if st and 200 <= st < 400 and len(body) > 20:
-            return (name, url, ms, body)
+            data = parse_json(body.decode("utf-8", errors="replace"))
+            if is_config_like(data):
+                return (name, url, ms, body, data)
         return None
 
-    with ThreadPoolExecutor(max_workers=WORKERS) as ex:
-        futs = {ex.submit(check, it): it for it in seed}
-        done = 0
-        for fut in as_completed(futs):
-            done += 1
-            r = fut.result()
-            if r:
-                avail.append(r)
-            sys.stdout.write(f"\r  抓取: {done}/{len(seed)}  可用:{len(avail)}")
-            sys.stdout.flush()
-    print()
-
-    # 自动发现(第一轮)
-    if DISCOVER:
-        for name, url, ms, body in avail:
-            data = parse_json(body.decode("utf-8", errors="replace"))
-            if data:
-                discovered.extend(discover_from(data, url))
-        have = {u for _, u in seed}
-        extra = []
-        for n, u in discovered:
-            if u not in have:
-                have.add(u)
-                extra.append((n, u))
-            if len(extra) >= DISCOVER_LIMIT:
-                break
-        if extra:
-            print(f"  自动发现新源: {len(extra)} 个, 继续抓取 ...")
-            with ThreadPoolExecutor(max_workers=WORKERS) as ex:
-                futs = {ex.submit(check, it): it for it in extra}
-                for fut in as_completed(futs):
+    def check_many(items):
+        if not items:
+            return
+        with ThreadPoolExecutor(max_workers=WORKERS) as ex:
+            futs = {ex.submit(check, it): it for it in items}
+            done = 0
+            for fut in as_completed(futs):
+                done += 1
+                try:
                     r = fut.result()
-                    if r:
-                        avail.append(r)
+                except Exception:
+                    r = None
+                if r:
+                    avail.append(r)
+                sys.stdout.write(f"\r  抓取: {done}/{len(items)}  可用:{len(avail)}")
+                sys.stdout.flush()
+        print()
+
+    check_many(seed)
+
+    # 自动发现：从多仓配置里递归收集全网新源地址，并真实抓取测速
+    if DISCOVER and DISCOVER_ROUNDS > 0:
+        seen_urls = {u for _, u in seed}
+        total_extra = 0
+        for rnd in range(DISCOVER_ROUNDS):
+            for _, url, _, _, data in avail:
+                discovered.extend(discover_from(data, url))
+            extra = []
+            for n, u in discovered:
+                if u in seen_urls:
+                    continue
+                seen_urls.add(u)
+                extra.append((n, u))
+                if total_extra + len(extra) >= DISCOVER_LIMIT:
+                    break
+            if not extra:
+                break
+            total_extra += len(extra)
+            print(f"  自动发现(第 {rnd + 1} 轮)新源: {len(extra)} 个, 继续真实测速 ...")
+            before = len(avail)
+            check_many(extra)
+            if len(avail) == before:
+                break
 
     avail.sort(key=lambda x: x[2])
-    print(f"  可用源: {len(avail)}/{len(seed)}")
+    print(f"  可用配置源: {len(avail)}/{len(seed)}")
+
+    # ── 1.1 将真实测速后的最新可用源写回 sources.txt ──
+    # 这样 GitHub Actions 每天提交的 sources.txt 就是下一次任务的基础：
+    # 延迟为本次真实测量值，死链/非配置源被移除，按速度从快到慢排序。
+    fresh_sources = []
+    seen_fresh = set()
+    for name, url, ms, _, _ in avail:
+        if url in seen_fresh or is_blocked_url(url):
+            continue
+        if MAX_SOURCE_LATENCY_MS > 0 and ms > MAX_SOURCE_LATENCY_MS:
+            continue
+        seen_fresh.add(url)
+        fresh_sources.append((name, url, ms))
+    fresh_sources = fresh_sources[:SOURCES_KEEP] if SOURCES_KEEP > 0 else fresh_sources
+    if WRITE_SOURCES:
+        if len(fresh_sources) >= MIN_SOURCES_KEEP:
+            write_sources(SEED_FILE, fresh_sources, ts)
+            print(f"  已更新源清单: {SEED_FILE} ({len(fresh_sources)} 个可用源, "
+                  f"最快 {fresh_sources[0][2]}ms, 最慢 {fresh_sources[-1][2]}ms)")
+        else:
+            print(f"  [warn] 可用源仅 {len(fresh_sources)} 个 (<{MIN_SOURCES_KEEP})，"
+                  f"保留原 {SEED_FILE} 不覆盖")
 
     # ── 2. 合并所有站点 ──
     all_sites, all_lives, all_parses = [], [], []
@@ -676,8 +783,7 @@ def main() -> int:
     dropped = {"jar_type": 0, "unsupported": 0, "ad": 0, "live": 0, "parse": 0}
     multi_safe = set()    # 未声明 spider JAR 的源, 才允许进入多仓版
 
-    for name, url, lat, body in avail:
-        data = parse_json(body.decode("utf-8", errors="replace"))
+    for name, url, lat, body, data in avail:
         if not data:
             continue
 
@@ -875,7 +981,7 @@ def main() -> int:
         for kw in PINNED:
             if kw in api_key:
                 pinned_repos.add(src_name)
-    safe_avail = [(n, u, l) for n, u, l, _ in avail
+    safe_avail = [(n, u, l) for n, u, l, _, _ in avail
                   if u in multi_safe and not is_blocked_url(u)]
     pa = [x for x in safe_avail if x[0] in pinned_repos]
     oa = [x for x in safe_avail if x[0] not in pinned_repos]

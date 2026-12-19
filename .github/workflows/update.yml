@@ -55,7 +55,7 @@ jobs:
           PROXY_PREFIX: https://gh-proxy.org/
         run: |
           python3 - <<'PY'
-          import json, os, sys
+          import json, os, re, sys
 
           EXPECTED = os.environ["EXPECTED_SPIDER"]
           PROXY = os.environ["PROXY_PREFIX"].rstrip("/") + "/"
@@ -147,17 +147,31 @@ jobs:
               if not url.startswith(PROXY):
                   problems.append(f"tvbox_multi_cn.json: 未走代理 -> {url}")
 
+          # 校验自动测速更新的 sources.txt
+          if not os.path.exists("sources.txt"):
+              problems.append("sources.txt: 文件不存在")
+          else:
+              src_text = open("sources.txt", encoding="utf-8").read()
+              src_urls = [ln.strip() for ln in src_text.splitlines()
+                          if ln.strip().startswith(("http://", "https://"))]
+              if len(src_urls) < 3:
+                  problems.append(f"sources.txt: 可用源过少 ({len(src_urls)})")
+              if not re.search(r"^\[\d+ms\] ", src_text, re.M):
+                  problems.append("sources.txt: 缺少真实测速延迟标签")
+              if any(x in src_text.lower() for x in FORBIDDEN_DOMAINS):
+                  problems.append("sources.txt: 包含广告/加固域名")
+
           if problems:
               print("\n".join(problems))
               sys.exit("校验失败，拒绝提交")
-          print("校验通过：raw + 国内代理版全部正常，无扫码广告")
+          print("校验通过：raw + 国内代理版全部正常，无扫码广告，sources.txt 已真实测速刷新")
           PY
 
       - name: 提交并推送
         run: |
           git config user.name  "tvbox-bot"
           git config user.email "tvbox-bot@users.noreply.github.com"
-          git add tvbox.json tvbox_full.json tvbox_nonadult.json tvbox_adult.json tvbox_multi.json \
+          git add sources.txt tvbox.json tvbox_full.json tvbox_nonadult.json tvbox_adult.json tvbox_multi.json \
                   tvbox_cn.json tvbox_full_cn.json tvbox_nonadult_cn.json tvbox_adult_cn.json \
                   tvbox_multi_cn.json status.json status_cn.json index.html
           if git diff --cached --quiet; then

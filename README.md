@@ -186,9 +186,21 @@ docker run -d --name tvboxsource --restart unless-stopped \
 
 ---
 
-## 四、自定义源清单
+## 四、源清单（每天自动刷新）
 
-编辑 [`sources.txt`](./sources.txt)，两种写法都支持：
+[`sources.txt`](./sources.txt) 既是种子清单，也会在每次更新任务结束时**自动写回**：
+
+1. 任务以 `sources.txt` 里的地址为基础逐个真实请求测速；
+2. 从多仓配置（`storeHouse` / `urls` / `sources` / `repos`）中递归发现更多全网源地址并继续抓取测速；
+3. 只保留能返回有效 TVBox 配置（`sites` / `lives` / `parses` / `storeHouse`）的可用源；
+4. 按**本次真实测速延迟从低到高**排序，重写 `sources.txt` 的 `[延迟ms] 名称` 标签，移除死链/超时/非配置地址；
+5. GitHub Actions 会把更新后的 `sources.txt` 和生成的 JSON 一起提交，第二天的任务继续以这份可靠清单为基础。
+
+> 如果某次网络异常导致可用源少于 3 个，任务会保留原 `sources.txt` 不覆盖，避免清空可靠清单。
+> 部分行为可用环境变量调整：`WRITE_SOURCES=0` 关闭写回、`SOURCES_KEEP` 保留数量、
+> `MAX_SOURCE_LATENCY_MS` 延迟上限、`DISCOVER_LIMIT` / `DISCOVER_ROUNDS` 发现上限与轮数。
+
+也可以手动编辑 [`sources.txt`](./sources.txt)，两种写法都支持：
 
 ```
 # 每行一个地址
