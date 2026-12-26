@@ -3,7 +3,7 @@
   "sites": [
     {
       "key": "🦜索尼┃采集",
-      "name": "[2356KB/s|680ms|稳] 🦜索尼┃采集",
+      "name": "[1371KB/s|904ms|稳] 🦜索尼┃采集",
       "type": 1,
       "api": "https://suoniapi.com/api.php/provide/vod",
       "searchable": 1,
@@ -11,26 +11,17 @@
       "filterable": 0
     },
     {
-      "key": "🦚360┃采集",
-      "name": "[256KB/s|2551ms|中] 🦚360┃采集",
+      "key": "索尼资源",
+      "name": "[1335KB/s|912ms|稳] 索尼资源",
       "type": 1,
-      "api": "https://360zy.com/api.php/provide/vod?",
-      "searchable": 1,
-      "quickSearch": 1,
-      "filterable": 0
-    },
-    {
-      "key": "影视 • 360",
-      "name": "[255KB/s|2695ms|中] 影视 • 360",
-      "type": 1,
-      "api": "https://360zy.com/api.php/provide/vod/",
+      "api": "https://suoniapi.com/api.php/provide/vod/?ac=list",
       "searchable": 1,
       "quickSearch": 1,
       "filterable": 0
     },
     {
       "key": "360资源",
-      "name": "[191KB/s|2116ms|中] 360资源",
+      "name": "[223KB/s|1858ms|中] 360资源",
       "type": 1,
       "api": "https://360zy.com/api.php/provide/vod",
       "searchable": 1,
@@ -38,26 +29,26 @@
       "filterable": 0
     },
     {
-      "key": "大奶子 | 采集",
-      "name": "[7790KB/s|249ms|稳] 大奶子 | 采集",
+      "key": "🦚360┃采集",
+      "name": "[223KB/s|2257ms|中] 🦚360┃采集",
       "type": 1,
-      "api": "https://apidanaizi.com/api.php/provide/vod",
+      "api": "https://360zy.com/api.php/provide/vod?",
       "searchable": 1,
       "quickSearch": 1,
       "filterable": 0
     },
     {
-      "key": "魔都资源",
-      "name": "[4317KB/s|500ms|稳] 魔都资源",
+      "key": "麻豆 | 采集",
+      "name": "[5126KB/s|248ms|稳] 麻豆 | 采集",
       "type": 1,
-      "api": "https://www.mdzyapi.com/api.php/provide/vod/?ac=list",
+      "api": "https://91md.me/api.php/provide/vod/",
       "searchable": 1,
       "quickSearch": 1,
       "filterable": 0
     },
     {
       "key": "鸡坤 | 采集",
-      "name": "[4303KB/s|523ms|稳] 鸡坤 | 采集",
+      "name": "[2808KB/s|488ms|稳] 鸡坤 | 采集",
       "type": 1,
       "api": "https://jkunzyapi.com/api.php/provide/vod/",
       "searchable": 1,
@@ -66,7 +57,7 @@
     },
     {
       "key": "奶香 | 采集",
-      "name": "[4162KB/s|416ms|稳] 奶香 | 采集",
+      "name": "[2630KB/s|644ms|稳] 奶香 | 采集",
       "type": 1,
       "api": "https://naixxzy.com/api.php/provide/vod/",
       "searchable": 1,
@@ -74,19 +65,28 @@
       "filterable": 0
     },
     {
-      "key": "影视 • 魔都",
-      "name": "[3047KB/s|876ms|稳] 影视 • 魔都",
+      "key": "嘿嘿 | 采集",
+      "name": "[2607KB/s|208ms|稳] 嘿嘿 | 采集",
       "type": 1,
-      "api": "https://caiji.moduapi.cc/api.php/provide/vod/",
+      "api": "https://api.heiapi.cc/api.php/provide/vod/",
       "searchable": 1,
       "quickSearch": 1,
       "filterable": 0
     },
     {
-      "key": "影视 • 率率[直连]",
-      "name": "[2640KB/s|444ms|稳] 影视 • 率率[直连]",
+      "key": "大奶子 | 采集",
+      "name": "[2185KB/s|549ms|稳] 大奶子 | 采集",
       "type": 1,
-      "api": "https://suonizy.com/api.php/provide/vod/?ac=list",
+      "api": "https://apidanaizi.com/api.php/provide/vod",
+      "searchable": 1,
+      "quickSearch": 1,
+      "filterable": 0
+    },
+    {
+      "key": "金鹰资源",
+      "name": "[2138KB/s|2358ms|稳] 金鹰资源",
+      "type": 1,
+      "api": "https://jyzyapi.com/provide/vod/",
       "searchable": 1,
       "quickSearch": 1,
       "filterable": 0
