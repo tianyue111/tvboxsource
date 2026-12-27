@@ -67,6 +67,42 @@
 
 ---
 
+## DecoTV 配置订阅（JSON + Base58）
+
+每次更新会额外生成 `decotv.txt`，内容为 **Base58 编码的 DecoTV 配置 JSON**，
+字段符合 DecoTV 的配置订阅格式：
+
+```json
+{
+  "cache_time": 7200,
+  "api_site": {
+    "sitekey": { "name": "...", "api": "http://.../api.php/provide/vod", "is_adult": false }
+  },
+  "lives": {
+    "livekey": { "name": "...", "url": "http://..." }
+  }
+}
+```
+
+- 仅收录已过滤、真实测速可用的 CMS 源（type 0/1），成人站点会标记 `is_adult: true`。
+- 名称中包含本次真实播放测速的 `[速度KB/s|首帧ms|稳定度]`。
+- 文件本身是纯 Base58 字符串（无换行），与 DecoTV 使用的 `bs58` 解码兼容。
+- 每日任务会自动更新并提交 `decotv.txt`。
+
+在 DecoTV 后台「配置订阅」中填入下面这个 **gh 代理地址**：
+
+```text
+https://gh-proxy.org/https://raw.githubusercontent.com/你的用户名/tvboxsource/main/decotv.txt
+```
+
+也可以使用 raw 地址（能直连 GitHub 时）：
+
+```text
+https://raw.githubusercontent.com/你的用户名/tvboxsource/main/decotv.txt
+```
+
+---
+
 ## 二、方案 A：GitHub Actions 全自动（推荐，零成本）
 
 ### 1. 创建仓库

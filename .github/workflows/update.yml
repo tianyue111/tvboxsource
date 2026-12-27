@@ -161,17 +161,55 @@ jobs:
               if any(x in src_text.lower() for x in FORBIDDEN_DOMAINS):
                   problems.append("sources.txt: 包含广告/加固域名")
 
+          # 校验 DecoTV Base58 订阅文件
+          B58 = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz"
+          def b58decode(s):
+              n = 0
+              for ch in s:
+                  if ch not in B58:
+                      raise ValueError(f"非法 Base58 字符: {ch!r}")
+                  n = n * 58 + B58.index(ch)
+              body = n.to_bytes((n.bit_length() + 7) // 8, "big") if n else b""
+              pad = 0
+              for ch in s:
+                  if ch == "1":
+                      pad += 1
+                  else:
+                      break
+              return b"\x00" * pad + body
+
+          decotv_path = "decotv.txt"
+          if not os.path.exists(decotv_path):
+              problems.append("decotv.txt: 文件不存在")
+          else:
+              enc = open(decotv_path, encoding="ascii").read()
+              if not enc or any(c not in B58 for c in enc):
+                  problems.append("decotv.txt: 不是纯 Base58（不能含空白/换行）")
+              else:
+                  try:
+                      decoded = b58decode(enc).decode("utf-8")
+                      dec = json.loads(decoded)
+                      if not isinstance(dec.get("api_site"), dict) or not dec["api_site"]:
+                          problems.append("decotv.txt: api_site 为空或格式错误")
+                      blob = json.dumps(dec, ensure_ascii=False).lower()
+                      if any(x in blob for x in FORBIDDEN_DOMAINS):
+                          problems.append("decotv.txt: 含广告/加固域名")
+                      if any(w.lower() in blob for w in FORBIDDEN_WORDS):
+                          problems.append("decotv.txt: 命中广告关键字")
+                  except Exception as e:
+                      problems.append(f"decotv.txt: Base58/JSON 校验失败 -> {e}")
+
           if problems:
               print("\n".join(problems))
               sys.exit("校验失败，拒绝提交")
-          print("校验通过：raw + 国内代理版全部正常，无扫码广告，sources.txt 已真实测速刷新")
+          print("校验通过：raw + 国内代理版全部正常，无扫码广告，sources.txt 已真实测速刷新，DecoTV Base58 订阅有效")
           PY
 
       - name: 提交并推送
         run: |
           git config user.name  "tvbox-bot"
           git config user.email "tvbox-bot@users.noreply.github.com"
-          git add sources.txt tvbox.json tvbox_full.json tvbox_nonadult.json tvbox_adult.json tvbox_multi.json \
+          git add sources.txt decotv.txt tvbox.json tvbox_full.json tvbox_nonadult.json tvbox_adult.json tvbox_multi.json \
                   tvbox_cn.json tvbox_full_cn.json tvbox_nonadult_cn.json tvbox_adult_cn.json \
                   tvbox_multi_cn.json status.json status_cn.json index.html
           if git diff --cached --quiet; then

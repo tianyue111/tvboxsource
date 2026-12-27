@@ -48,6 +48,8 @@ TIMEOUT = int(os.environ.get("TIMEOUT", "12"))          # 抓取单个源超时(
 MAX_SOURCES = int(os.environ.get("MAX_SOURCES", "300"))  # 最多抓取多少源
 MAX_COLLECT = int(os.environ.get("MAX_COLLECT", "80"))   # 最多对多少个采集站做播放测速
 SIMPLE_LIMIT = int(os.environ.get("SIMPLE_LIMIT", "10"))  # 简洁版保留多少个站
+DECOTV_FILE = os.environ.get("DECOTV_FILE", "decotv.txt")  # DecoTV Base58 配置订阅文件
+DECOTV_CACHE_TIME = int(os.environ.get("DECOTV_CACHE_TIME", "7200"))
 WORKERS = int(os.environ.get("WORKERS", "16"))            # 并发线程数
 DISCOVER = os.environ.get("DISCOVER", "1") == "1"         # 是否自动发现新源
 DISCOVER_LIMIT = int(os.environ.get("DISCOVER_LIMIT", "120"))  # 自动发现新源总上限
@@ -1046,6 +1048,22 @@ def main() -> int:
     _write(os.path.join(OUT_DIR, "tvbox_multi_cn.json"), multi_cn)
     print(f"  国内代理版: 5 个文件 (代理前缀 {PROXY_PREFIX or '未启用'})")
 
+    # ── 6.2 DecoTV 订阅配置（Base58 编码） ──
+    # DecoTV 的“配置订阅”要求：订阅地址返回 Base58 编码的 JSON，解码后格式为：
+    # {"cache_time":7200,"api_site":{key:{name,api,is_adult?}},"lives":{key:{name,url,ua?,epg?}}}
+    # 这里从已真实测速/过滤的 CMS 源(type 0/1)生成，成人站点带 is_adult=true，
+    # 客户端可通过 gh 代理直接拉取本文件。
+    decotv_cfg = build_decotv_config(all_sites, nonadult_lives, speed_map,
+                                     DECOTV_CACHE_TIME)
+    decotv_path = os.path.join(OUT_DIR, DECOTV_FILE)
+    _write_base58(decotv_path, decotv_cfg)
+    decotv_raw_url = (base + DECOTV_FILE) if base else ""
+    decotv_cn_url = proxy_github(decotv_raw_url) if decotv_raw_url else ""
+    print(f"  DecoTV 订阅: {len(decotv_cfg['api_site'])} 站点 / "
+          f"{len(decotv_cfg['lives'])} 直播 (Base58) -> {DECOTV_FILE}")
+    if decotv_cn_url:
+        print(f"    gh 代理地址: {decotv_cn_url}")
+
     # ── 7. 元数据 + 落地页 ──
     meta = {"updated": ts, "sources_available": len(avail),
             "collect_available": len(collect_results),
@@ -1059,6 +1077,13 @@ def main() -> int:
             "sites_adult": len(adult_sites),
             "lives_nonadult": len(nonadult_lives),
             "lives_adult": len(adult_lives),
+            "decotv_file": DECOTV_FILE,
+            "decotv_url": decotv_raw_url,
+            "decotv_cn_url": decotv_cn_url,
+            "decotv_sites": len(decotv_cfg["api_site"]),
+            "decotv_lives": len(decotv_cfg["lives"]),
+            "decotv_encoding": "base58",
+            "decotv_format": "decotv-config-json",
             "unsupported_spider_sites_removed": dropped["unsupported"],
             "disallowed_type_sites_removed": dropped["jar_type"],
             "ad_keyword_sites_removed": dropped["ad"]}
@@ -1073,6 +1098,105 @@ def main() -> int:
 def _write(path: str, obj) -> None:
     with open(path, "w", encoding="utf-8") as f:
         json.dump(obj, f, ensure_ascii=False, indent=2)
+
+
+_B58_ALPHABET = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz"
+
+
+def b58encode(data: bytes) -> str:
+    """Bitcoin Base58 编码（与 DecoTV 使用的 bs58 兼容）。"""
+    if not data:
+        return ""
+    n = int.from_bytes(data, "big")
+    out = []
+    while n > 0:
+        n, rem = divmod(n, 58)
+        out.append(_B58_ALPHABET[rem])
+    pad = 0
+    for b in data:
+        if b == 0:
+            pad += 1
+        else:
+            break
+    return ("1" * pad) + "".join(reversed(out))
+
+
+def _write_base58(path: str, obj) -> None:
+    """把 JSON 用 Base58 编码后写入文件；文件里不能有任何换行/空白，否则 bs58 解码失败。"""
+    raw = json.dumps(obj, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    encoded = b58encode(raw)
+    with open(path, "w", encoding="ascii", newline="") as f:
+        f.write(encoded)
+
+
+def _unique_slug(raw, used: set, fallback: str = "site") -> str:
+    """生成 DecoTV 要求的唯一 key（小写字母/数字）。"""
+    base = re.sub(r"[^a-z0-9]", "", str(raw or "").lower())[:32]
+    if not base:
+        base = re.sub(r"[^a-z0-9]", "", str(fallback or "").lower())[:32]
+    if not base:
+        base = "site"
+    key, i = base, 2
+    while key in used:
+        suffix = str(i)
+        key = base[:max(1, 32 - len(suffix))] + suffix
+        i += 1
+    used.add(key)
+    return key
+
+
+def build_decotv_config(sites, lives, speed_map, cache_time: int = 7200) -> dict:
+    """从已过滤的 TVBox 站点/直播生成 DecoTV 订阅配置（api_site + lives）。"""
+    api_site = {}
+    used_keys = set()
+    seen_apis = set()
+    for s in sites:
+        if not isinstance(s, dict) or s.get("type") not in (0, 1):
+            continue
+        api = str(s.get("api", "")).strip()
+        if not api.startswith(("http://", "https://")) or api in seen_apis:
+            continue
+        seen_apis.add(api)
+        name = re.sub(r"^\[[^\]]*\]\s*", "", str(s.get("name", ""))).strip()
+        if not name:
+            name = _host(api) or api
+        if api in speed_map:
+            ttfb, speed = speed_map[api]
+            stable = "稳" if speed > 500 else "中" if speed > 100 else "慢"
+            name = f"[{speed}KB/s|{ttfb}ms|{stable}] {name}"
+        key = _unique_slug(s.get("key") or _host(api), used_keys, _host(api) or "site")
+        item = {"api": api, "name": name}
+        if is_adult_item(s):
+            item["is_adult"] = True
+        detail = s.get("detail")
+        if isinstance(detail, str) and detail.startswith(("http://", "https://")):
+            item["detail"] = detail
+        api_site[key] = item
+
+    decotv_lives = {}
+    used_live_keys = set()
+    seen_live_urls = set()
+    for live in lives:
+        if not isinstance(live, dict):
+            continue
+        url = str(live.get("url", "")).strip()
+        if not url.startswith(("http://", "https://")) or url in seen_live_urls:
+            continue
+        seen_live_urls.add(url)
+        name = str(live.get("name") or _host(url) or "直播").strip()
+        key = _unique_slug(live.get("key") or _host(url) or name, used_live_keys,
+                           _host(url) or "live")
+        item = {"name": name, "url": url}
+        for field in ("ua", "epg"):
+            val = live.get(field)
+            if isinstance(val, str) and val.strip():
+                item[field] = val.strip()
+        decotv_lives[key] = item
+
+    cfg = {"cache_time": cache_time, "api_site": api_site}
+    if decotv_lives:
+        cfg["lives"] = decotv_lives
+    return cfg
 
 
 def _base_url() -> str:
@@ -1123,6 +1247,12 @@ padding:2px 10px;font-size:.8rem;margin-right:6px}}</style></head><body>
   <li><b>成人全部</b>: {plink('tvbox_adult_cn.json')}</li>
   <li><b>多仓版</b>: {plink('tvbox_multi_cn.json')}</li>
 </ul>
+<h2>DecoTV 配置订阅（JSON + Base58）</h2>
+<ul>
+  <li><b>gh 代理订阅地址</b>: <a href="{meta.get('decotv_cn_url') or '#'}">{meta.get('decotv_cn_url') or '未配置'}</a></li>
+  <li>文件: {link(meta.get('decotv_file') or 'decotv.txt')}</li>
+</ul>
+<p>使用方式：DecoTV 后台 → 配置文件/配置订阅，把上面的 gh 代理地址填入订阅 URL 即可。</p>
 <p>代理前缀：{PROXY_PREFIX or '未启用'}</p>
 <p>把上面地址复制到 TVBox / 影视仓 / 丰米(FongMi) 的配置地址即可。</p>
 </body></html>"""
