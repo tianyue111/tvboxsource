@@ -191,6 +191,10 @@ jobs:
                       dec = json.loads(decoded)
                       if not isinstance(dec.get("api_site"), dict) or not dec["api_site"]:
                           problems.append("decotv.txt: api_site 为空或格式错误")
+                      for k, v in (dec.get("api_site") or {}).items():
+                          nm = str((v or {}).get("name", ""))
+                          if re.match(r"^\[\d+(?:\.\d+)?KB/s", nm):
+                              problems.append(f"decotv.txt: 源名称不应包含随机测速前缀 {k!r} -> {nm!r}")
                       blob = json.dumps(dec, ensure_ascii=False).lower()
                       if any(x in blob for x in FORBIDDEN_DOMAINS):
                           problems.append("decotv.txt: 含广告/加固域名")

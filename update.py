@@ -1053,8 +1053,7 @@ def main() -> int:
     # {"cache_time":7200,"api_site":{key:{name,api,is_adult?}},"lives":{key:{name,url,ua?,epg?}}}
     # 这里从已真实测速/过滤的 CMS 源(type 0/1)生成，成人站点带 is_adult=true，
     # 客户端可通过 gh 代理直接拉取本文件。
-    decotv_cfg = build_decotv_config(all_sites, nonadult_lives, speed_map,
-                                     DECOTV_CACHE_TIME)
+    decotv_cfg = build_decotv_config(all_sites, nonadult_lives, DECOTV_CACHE_TIME)
     decotv_path = os.path.join(OUT_DIR, DECOTV_FILE)
     _write_base58(decotv_path, decotv_cfg)
     decotv_raw_url = (base + DECOTV_FILE) if base else ""
@@ -1145,25 +1144,31 @@ def _unique_slug(raw, used: set, fallback: str = "site") -> str:
     return key
 
 
-def build_decotv_config(sites, lives, speed_map, cache_time: int = 7200) -> dict:
-    """从已过滤的 TVBox 站点/直播生成 DecoTV 订阅配置（api_site + lives）。"""
-    api_site = {}
-    used_keys = set()
-    seen_apis = set()
+def build_decotv_config(sites, lives, cache_time: int = 7200) -> dict:
+    """从已过滤的 TVBox 站点/直播生成 DecoTV 订阅配置（api_site + lives）。
+
+    名称保持稳定：不使用会每天变化的测速结果前缀，直接使用清洗后的源名称。
+    同一 API 有多个候选时按 (源key, 名称, API) 排序选择，结果与测速排序无关。
+    """
+    candidates = {}
     for s in sites:
         if not isinstance(s, dict) or s.get("type") not in (0, 1):
             continue
         api = str(s.get("api", "")).strip()
-        if not api.startswith(("http://", "https://")) or api in seen_apis:
+        if not api.startswith(("http://", "https://")):
             continue
-        seen_apis.add(api)
         name = re.sub(r"^\[[^\]]*\]\s*", "", str(s.get("name", ""))).strip()
         if not name:
             name = _host(api) or api
-        if api in speed_map:
-            ttfb, speed = speed_map[api]
-            stable = "稳" if speed > 500 else "中" if speed > 100 else "慢"
-            name = f"[{speed}KB/s|{ttfb}ms|{stable}] {name}"
+        sig = (str(s.get("key", "")), name, api)
+        prev = candidates.get(api)
+        if prev is None or sig < prev[0]:
+            candidates[api] = (sig, s, name)
+
+    api_site = {}
+    used_keys = set()
+    for api in sorted(candidates, key=lambda u: candidates[u][0]):
+        _, s, name = candidates[api]
         key = _unique_slug(s.get("key") or _host(api), used_keys, _host(api) or "site")
         item = {"api": api, "name": name}
         if is_adult_item(s):
