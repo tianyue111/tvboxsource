@@ -1,7 +1,7 @@
 {
-  "updated": "2026-12-26 23:43:36",
+  "updated": "2026-12-27 08:00:54",
   "sources_available": 31,
-  "collect_available": 35,
+  "collect_available": 28,
   "sites_full": 496,
   "spider": "https://gh-proxy.org/https://raw.githubusercontent.com/tianyue111/tvboxsource/main/spider/custom_spider.jar",
   "homepage": "🎬 豆瓣首页",
@@ -13,7 +13,14 @@
   "sites_adult": 72,
   "lives_nonadult": 79,
   "lives_adult": 19,
-  "unsupported_spider_sites_removed": 1480,
+  "decotv_file": "decotv.txt",
+  "decotv_url": "https://gh-proxy.org/https://raw.githubusercontent.com/tianyue111/tvboxsource/main/decotv.txt",
+  "decotv_cn_url": "https://gh-proxy.org/https://raw.githubusercontent.com/tianyue111/tvboxsource/main/decotv.txt",
+  "decotv_sites": 125,
+  "decotv_lives": 79,
+  "decotv_encoding": "base58",
+  "decotv_format": "decotv-config-json",
+  "unsupported_spider_sites_removed": 1479,
   "disallowed_type_sites_removed": 0,
   "ad_keyword_sites_removed": 11
 }
