@@ -55,7 +55,7 @@ jobs:
           PROXY_PREFIX: https://gh-proxy.org/
         run: |
           python3 - <<'PY'
-          import json, os, re, sys
+          import hashlib, json, os, re, sys
 
           EXPECTED = os.environ["EXPECTED_SPIDER"]
           PROXY = os.environ["PROXY_PREFIX"].rstrip("/") + "/"
@@ -234,17 +234,35 @@ jobs:
               except Exception as e:
                   problems.append(f"{fname}: JSON 校验失败 -> {e}")
 
+          # 校验猫源 index.js / index.js.md5（CatVodOpen / 猫影视订阅入口）
+          for md5_name in ("index.js.md5", "uzn/all/index.js.md5", "uzn/all_cn/index.js.md5",
+                           "uzn/nonadult/index.js.md5", "uzn/nonadult_cn/index.js.md5",
+                           "uzn/adult/index.js.md5", "uzn/adult_cn/index.js.md5"):
+              js_name = md5_name[:-4]
+              if not os.path.exists(md5_name) or not os.path.exists(js_name):
+                  problems.append(f"{md5_name}: 文件不存在")
+                  continue
+              md5_val = open(md5_name, encoding="ascii").read().strip()
+              calc = hashlib.md5(open(js_name, "rb").read()).hexdigest()
+              if md5_val != calc:
+                  problems.append(f"{md5_name}: md5 不匹配 ({md5_val} != {calc})")
+              js_text = open(js_name, encoding="utf-8").read()
+              if "__CAT_SOURCES_PLACEHOLDER_" in js_text:
+                  problems.append(f"{js_name}: 源列表占位符未替换")
+              if any(x in js_text.lower() for x in FORBIDDEN_DOMAINS):
+                  problems.append(f"{js_name}: 包含广告/加固域名")
+
           if problems:
               print("\n".join(problems))
               sys.exit("校验失败，拒绝提交")
-          print("校验通过：raw + 国内代理版全部正常，无扫码广告，sources.txt 已真实测速刷新，DecoTV/uzVideo 订阅有效")
+          print("校验通过：raw + 国内代理版全部正常，无扫码广告，sources.txt 已真实测速刷新，DecoTV/uzVideo/猫源订阅有效")
           PY
 
       - name: 提交并推送
         run: |
           git config user.name  "tvbox-bot"
           git config user.email "tvbox-bot@users.noreply.github.com"
-          git add sources.txt decotv.txt \
+          git add sources.txt decotv.txt index.js index.js.md5 uzn \
                   uzvideo.json uzvideo_cn.json \
                   uzvideo_full.json uzvideo_full_cn.json \
                   uzvideo_nonadult.json uzvideo_nonadult_cn.json \

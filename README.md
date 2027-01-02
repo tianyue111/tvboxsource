@@ -135,6 +135,32 @@ https://gh-proxy.org/https://raw.githubusercontent.com/你的用户名/tvboxsour
 
 ---
 
+## 猫源订阅（CatVodOpen / 猫影视 `index.js.md5`）
+
+部分 Android 客户端要求订阅地址以 `index.js.md5` 结尾（先读 32 位 MD5，再加载同目录 `index.js`）。本项目会自动生成：
+
+- 根目录 `index.js` / `index.js.md5`：全部 CMS 源（raw）
+- `uzn/all/index.js.md5`：全部 raw
+- `uzn/all_cn/index.js.md5`：全部 gh 代理
+- `uzn/nonadult/index.js.md5` / `uzn/nonadult_cn/index.js.md5`：非成人 raw / gh 代理
+- `uzn/adult/index.js.md5` / `uzn/adult_cn/index.js.md5`：成人 raw / gh 代理
+
+国内 gh 代理地址示例：
+
+```text
+https://gh-proxy.org/https://raw.githubusercontent.com/你的用户名/tvboxsource/main/uzn/nonadult_cn/index.js.md5
+```
+
+全部源（raw）：
+
+```text
+https://raw.githubusercontent.com/你的用户名/tvboxsource/main/index.js.md5
+```
+
+使用方式：在客户端的订阅/配置地址中填入上面以 `index.js.md5` 结尾的链接。
+
+---
+
 ## 二、方案 A：GitHub Actions 全自动（推荐，零成本）
 
 ### 1. 创建仓库

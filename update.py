@@ -19,6 +19,7 @@ TVBox 自建聚合源 —— 自动抓取 / 合并 / 播放测速 / 每日更新
 from __future__ import annotations
 
 import gzip
+import hashlib
 import io
 import json
 import os
@@ -53,6 +54,18 @@ DECOTV_CACHE_TIME = int(os.environ.get("DECOTV_CACHE_TIME", "7200"))
 # 搜索质量检测：用无意义关键字请求 CMS 搜索接口，仍返回结果的说明接口是模糊/乱匹配，直接剔除
 SEARCH_QUALITY_CHECK = os.environ.get("SEARCH_QUALITY_CHECK", "1") != "0"
 NONSENSE_SEARCH_KEYWORD = os.environ.get("NONSENSE_SEARCH_KEYWORD", "zzzzqx9471vbnm")
+# 猫源（CatVodOpen / 猫影视 JS 源）订阅入口：填 index.js.md5，客户端再加载同目录 index.js
+CAT_TEMPLATE = os.path.join(WORK_DIR, "cat_source", "template.js")
+CAT_PLACEHOLDER = "__CAT_SOURCES_PLACEHOLDER_9f3a__"
+UZN_VARIANTS = [
+    ("index.js", "all", False),
+    ("uzn/all/index.js", "all", False),
+    ("uzn/all_cn/index.js", "all", True),
+    ("uzn/nonadult/index.js", "nonadult", False),
+    ("uzn/nonadult_cn/index.js", "nonadult", True),
+    ("uzn/adult/index.js", "adult", False),
+    ("uzn/adult_cn/index.js", "adult", True),
+]
 WORKERS = int(os.environ.get("WORKERS", "16"))            # 并发线程数
 DISCOVER = os.environ.get("DISCOVER", "1") == "1"         # 是否自动发现新源
 DISCOVER_LIMIT = int(os.environ.get("DISCOVER_LIMIT", "120"))  # 自动发现新源总上限
@@ -1147,7 +1160,32 @@ def main() -> int:
           f"非成人 {len(uz_outputs['uzvideo_nonadult.json'])} / "
           f"成人 {len(uz_outputs['uzvideo_adult.json'])} (raw + gh 代理版)")
 
+    # ── 6.4 猫源（CatVodOpen / 猫影视 JS 源）订阅格式 ──
+    # 客户端订阅地址填 index.js.md5，读取 md5 后再加载同目录 index.js。
+    cat_template = ""
+    if os.path.exists(CAT_TEMPLATE):
+        with open(CAT_TEMPLATE, encoding="utf-8") as f:
+            cat_template = f.read()
+    uzn_counts = {}
+    if cat_template and CAT_PLACEHOLDER in cat_template:
+        for relpath, mode, use_cn in UZN_VARIANTS:
+            sources = build_cat_sources(all_sites, mode)
+            if use_cn:
+                sources = proxy_deep(sources)
+            write_cat_bundle(OUT_DIR, relpath, cat_template, sources)
+            uzn_counts[relpath] = len(sources)
+        print(f"  猫源订阅(index.js.md5): 全部 {uzn_counts['index.js']} / "
+              f"非成人 {uzn_counts['uzn/nonadult/index.js']} / "
+              f"成人 {uzn_counts['uzn/adult/index.js']} (raw + gh 代理版)")
+    else:
+        print("  [warn] 缺少猫源源模板 cat_source/template.js，跳过 index.js.md5 生成")
+
     # ── 7. 元数据 + 落地页 ──
+    uzn_urls = {}
+    for relpath, mode, use_cn in UZN_VARIANTS:
+        url = (base + relpath + ".md5") if base else ""
+        key = relpath.replace("/index.js", "") if relpath != "index.js" else "root"
+        uzn_urls[key] = {"raw": url, "cn": proxy_github(url) if url else ""}
     meta = {"updated": ts, "sources_available": len(avail),
             "collect_available": len(collect_results),
             "sites_full": len(all_sites), "spider": SPIDER_URL,
@@ -1179,6 +1217,11 @@ def main() -> int:
             "uzvideo_sites_full": len(uz_outputs["uzvideo_full.json"]),
             "uzvideo_sites_nonadult": len(uz_outputs["uzvideo_nonadult.json"]),
             "uzvideo_sites_adult": len(uz_outputs["uzvideo_adult.json"]),
+            "uzn_format": "catvodopen-index.js.md5",
+            "uzn_urls": uzn_urls,
+            "uzn_sites_full": uzn_counts.get("index.js", 0),
+            "uzn_sites_nonadult": uzn_counts.get("uzn/nonadult/index.js", 0),
+            "uzn_sites_adult": uzn_counts.get("uzn/adult/index.js", 0),
             "unsupported_spider_sites_removed": dropped["unsupported"],
             "disallowed_type_sites_removed": dropped["jar_type"],
             "ad_keyword_sites_removed": dropped["ad"],
@@ -1317,6 +1360,36 @@ def build_decotv_config(sites, lives, cache_time: int = 7200) -> dict:
     return cfg
 
 
+def build_cat_sources(sites, mode: str = "all") -> list:
+    """生成猫源/CatVodOpen index.js 内置的 CMS 源列表。"""
+    entries = _collect_cms_sources(sites)
+    if mode == "nonadult":
+        entries = [e for e in entries if not e["is_adult"]]
+    elif mode == "adult":
+        entries = [e for e in entries if e["is_adult"]]
+    out = []
+    for e in entries:
+        name = e["name"]
+        if e["is_adult"] and "🔞" not in name and "18+" not in name:
+            name = f"🔞 {name}"
+        out.append({"key": e["key"], "name": name, "api": e["api"]})
+    return out
+
+
+def write_cat_bundle(out_dir: str, relpath: str, template: str, sources: list) -> None:
+    """注入源列表生成 index.js，并写入同目录 index.js.md5。"""
+    raw = json.dumps(sources, ensure_ascii=False, separators=(",", ":"))
+    escaped = raw.replace("\\", "\\\\").replace("'", "\\'").replace('"', '\\"')
+    js = template.replace(CAT_PLACEHOLDER, escaped)
+    path = os.path.join(out_dir, relpath)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w", encoding="utf-8", newline="\n") as f:
+        f.write(js)
+    md5 = hashlib.md5(js.encode("utf-8")).hexdigest()
+    with open(path + ".md5", "w", encoding="ascii", newline="") as f:
+        f.write(md5)
+
+
 def build_uzvideo_sources(sites, mode: str = "all", simple_apis=None) -> list:
     """生成 uzVideo 订阅源（官方 video_sources_default.json 兼容的数组格式）。
 
@@ -1409,6 +1482,14 @@ padding:2px 10px;font-size:.8rem;margin-right:6px}}</style></head><body>
   <li><b>成人</b>: {link('uzvideo_adult.json')} / gh代理: {plink('uzvideo_adult_cn.json')}</li>
 </ul>
 <p>使用方式：uz影视 → 设置 → 数据管理 → 订阅 → +，填入上面的地址即可。</p>
+<h2>猫源 / CatVodOpen 订阅（index.js.md5）</h2>
+<ul>
+  <li><b>全部 raw</b>: {plink('index.js.md5')}</li>
+  <li><b>全部 gh代理</b>: {plink('uzn/all_cn/index.js.md5')}</li>
+  <li><b>非成人 raw</b>: {plink('uzn/nonadult/index.js.md5')} / gh代理: {plink('uzn/nonadult_cn/index.js.md5')}</li>
+  <li><b>成人 raw</b>: {plink('uzn/adult/index.js.md5')} / gh代理: {plink('uzn/adult_cn/index.js.md5')}</li>
+</ul>
+<p>使用方式：在客户端的订阅/配置地址中填入上面以 <code>index.js.md5</code> 结尾的链接。</p>
 <p>代理前缀：{PROXY_PREFIX or '未启用'}</p>
 <p>把上面地址复制到 TVBox / 影视仓 / 丰米(FongMi) 的配置地址即可。</p>
 </body></html>"""
