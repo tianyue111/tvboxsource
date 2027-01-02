@@ -50,6 +50,9 @@ MAX_COLLECT = int(os.environ.get("MAX_COLLECT", "80"))   # 最多对多少个采
 SIMPLE_LIMIT = int(os.environ.get("SIMPLE_LIMIT", "10"))  # 简洁版保留多少个站
 DECOTV_FILE = os.environ.get("DECOTV_FILE", "decotv.txt")  # DecoTV Base58 配置订阅文件
 DECOTV_CACHE_TIME = int(os.environ.get("DECOTV_CACHE_TIME", "7200"))
+# 搜索质量检测：用无意义关键字请求 CMS 搜索接口，仍返回结果的说明接口是模糊/乱匹配，直接剔除
+SEARCH_QUALITY_CHECK = os.environ.get("SEARCH_QUALITY_CHECK", "1") != "0"
+NONSENSE_SEARCH_KEYWORD = os.environ.get("NONSENSE_SEARCH_KEYWORD", "zzzzqx9471vbnm")
 WORKERS = int(os.environ.get("WORKERS", "16"))            # 并发线程数
 DISCOVER = os.environ.get("DISCOVER", "1") == "1"         # 是否自动发现新源
 DISCOVER_LIMIT = int(os.environ.get("DISCOVER_LIMIT", "120"))  # 自动发现新源总上限
@@ -582,6 +585,31 @@ def test_play_speed(api: str, stype: int, use_proxy: bool = False):
     return 0, 0, "全部失败"
 
 
+def test_search_quality(api: str, use_proxy: bool = False) -> bool:
+    """判断 CMS 搜索接口是否乱匹配。
+
+    用一个不可能存在的无意义关键字请求搜索：
+    - 正确接口应返回空列表；
+    - 若仍返回结果，说明接口忽略/模糊拆分关键字，搜索结果会混入大量非关键字内容。
+    返回 True 表示接口正常，False 表示应过滤。
+    """
+    base = re.sub(r'[?&]ac=list.*', '', api.rstrip("/"))
+    q = urllib.parse.quote(NONSENSE_SEARCH_KEYWORD)
+    url = build_url(base, f"ac=videolist&wd={q}")
+    st, body, _ = fetch(url, timeout=12, via_proxy=use_proxy)
+    if not body or len(body) < 20:
+        return True  # 无法判断时不误杀
+    text = body.decode("utf-8", errors="replace")
+    data = parse_json(text)
+    if isinstance(data, dict):
+        items = data.get("list") or []
+        return not (isinstance(items, list) and len(items) > 0)
+    # XML 格式 CMS：出现 <video> 条目说明仍在返回结果
+    if re.search(r"<video(?:\s|>)", text, re.I):
+        return False
+    return True
+
+
 # ────────────────────────────── 源清单 ──────────────────────────────
 def load_seed(path: str):
     """支持两种格式:
@@ -782,7 +810,7 @@ def main() -> int:
     all_sites, all_lives, all_parses = [], [], []
     site_keys, live_keys, parse_keys = set(), set(), set()
     collect_sources = {}  # api -> (source_name, stype)
-    dropped = {"jar_type": 0, "unsupported": 0, "ad": 0, "live": 0, "parse": 0}
+    dropped = {"jar_type": 0, "unsupported": 0, "ad": 0, "live": 0, "parse": 0, "fuzzy": 0}
     multi_safe = set()    # 未声明 spider JAR 的源, 才允许进入多仓版
 
     for name, url, lat, body, data in avail:
@@ -847,10 +875,47 @@ def main() -> int:
                 and (len(all_sites) > sites_before or data.get("storeHouse"))):
             multi_safe.add(url)
 
+    # ── 2.1 搜索质量检测：剔除模糊乱匹配的 CMS 接口（如暴风资源2） ──
+    if SEARCH_QUALITY_CHECK and collect_sources:
+        check_apis = list(collect_sources.items())
+        print(f"  搜索质量检测: {len(check_apis)} 个 CMS 接口 ...")
+        bad_apis = set()
+
+        def quality_one(api):
+            for attempt in range(2):
+                use_proxy = (attempt == 1 and CF_PROXY)
+                if test_search_quality(api, use_proxy=use_proxy):
+                    return True
+                if use_proxy:
+                    break
+            return False
+
+        with ThreadPoolExecutor(max_workers=WORKERS) as ex:
+            futs = {ex.submit(quality_one, api): api for api, _ in check_apis}
+            for fut in as_completed(futs):
+                api = futs[fut]
+                try:
+                    ok = fut.result()
+                except Exception:
+                    ok = True
+                if not ok:
+                    bad_apis.add(api)
+        if bad_apis:
+            before = len(all_sites)
+            all_sites = [s for s in all_sites
+                         if not (s.get("type") in (0, 1) and s.get("api") in bad_apis)]
+            for api in bad_apis:
+                collect_sources.pop(api, None)
+            dropped["fuzzy"] = before - len(all_sites)
+            print(f"  过滤模糊搜索源: {len(bad_apis)} 个接口 / {dropped['fuzzy']} 个站点")
+        else:
+            print("  搜索质量检测: 全部正常")
+
     print(f"  合并: {len(all_sites)} 站点 / {len(all_lives)} 直播 / {len(all_parses)} 解析")
     print(f"  去扫码广告过滤: 丢弃 {dropped['jar_type']} 个类型不允许的站点 / "
           f"{dropped['unsupported']} 个当前 JAR 不支持的爬虫站 / "
-          f"{dropped['ad']} 个命中广告关键字 / {dropped['live']} 直播 / {dropped['parse']} 解析")
+          f"{dropped['ad']} 个命中广告关键字 / {dropped['fuzzy']} 个模糊搜索源 / "
+          f"{dropped['live']} 直播 / {dropped['parse']} 解析")
     print(f"  干净爬虫 JAR: {len(SPIDER_CLASSES)} 个类, spider={SPIDER_URL or '无'}")
 
     # ── 3. 采集站播放测速 ──
@@ -1063,6 +1128,25 @@ def main() -> int:
     if decotv_cn_url:
         print(f"    gh 代理地址: {decotv_cn_url}")
 
+    # ── 6.3 uzVideo 订阅源（官方 video_sources JSON 数组格式） ──
+    # uzVideo 支持直接订阅 JSON 数组：[{"api":"...","name":"..."}]
+    # 输出 raw + gh 代理版（*_cn.json），覆盖简洁/全部/非成人/成人分类。
+    simple_apis = [api for _, _, api, _ in collect_results[:SIMPLE_LIMIT]]
+    uz_outputs = {
+        "uzvideo.json": build_uzvideo_sources(all_sites, "all", simple_apis=simple_apis),
+        "uzvideo_full.json": build_uzvideo_sources(all_sites, "all"),
+        "uzvideo_nonadult.json": build_uzvideo_sources(all_sites, "nonadult"),
+        "uzvideo_adult.json": build_uzvideo_sources(all_sites, "adult"),
+    }
+    for fname, data in uz_outputs.items():
+        _write(os.path.join(OUT_DIR, fname), normalize_proxy(data))
+        cn_name = fname[:-5] + "_cn.json"
+        _write(os.path.join(OUT_DIR, cn_name), proxy_deep(data))
+    print(f"  uzVideo 订阅: 简洁 {len(uz_outputs['uzvideo.json'])} / "
+          f"全部 {len(uz_outputs['uzvideo_full.json'])} / "
+          f"非成人 {len(uz_outputs['uzvideo_nonadult.json'])} / "
+          f"成人 {len(uz_outputs['uzvideo_adult.json'])} (raw + gh 代理版)")
+
     # ── 7. 元数据 + 落地页 ──
     meta = {"updated": ts, "sources_available": len(avail),
             "collect_available": len(collect_results),
@@ -1083,9 +1167,22 @@ def main() -> int:
             "decotv_lives": len(decotv_cfg["lives"]),
             "decotv_encoding": "base58",
             "decotv_format": "decotv-config-json",
+            "uzvideo_format": "uzvideo-video-sources-json",
+            "uzvideo_url": (base + "uzvideo.json") if base else "",
+            "uzvideo_cn_url": proxy_github(base + "uzvideo.json") if base else "",
+            "uzvideo_full_url": (base + "uzvideo_full.json") if base else "",
+            "uzvideo_full_cn_url": proxy_github(base + "uzvideo_full.json") if base else "",
+            "uzvideo_nonadult_url": (base + "uzvideo_nonadult.json") if base else "",
+            "uzvideo_nonadult_cn_url": proxy_github(base + "uzvideo_nonadult.json") if base else "",
+            "uzvideo_adult_url": (base + "uzvideo_adult.json") if base else "",
+            "uzvideo_adult_cn_url": proxy_github(base + "uzvideo_adult.json") if base else "",
+            "uzvideo_sites_full": len(uz_outputs["uzvideo_full.json"]),
+            "uzvideo_sites_nonadult": len(uz_outputs["uzvideo_nonadult.json"]),
+            "uzvideo_sites_adult": len(uz_outputs["uzvideo_adult.json"]),
             "unsupported_spider_sites_removed": dropped["unsupported"],
             "disallowed_type_sites_removed": dropped["jar_type"],
-            "ad_keyword_sites_removed": dropped["ad"]}
+            "ad_keyword_sites_removed": dropped["ad"],
+            "fuzzy_search_sites_removed": dropped["fuzzy"]}
     _write(os.path.join(OUT_DIR, "status.json"), meta)
     _write(os.path.join(OUT_DIR, "status_cn.json"), to_cn_config(meta))
     _write_index(OUT_DIR, meta)
@@ -1144,12 +1241,8 @@ def _unique_slug(raw, used: set, fallback: str = "site") -> str:
     return key
 
 
-def build_decotv_config(sites, lives, cache_time: int = 7200) -> dict:
-    """从已过滤的 TVBox 站点/直播生成 DecoTV 订阅配置（api_site + lives）。
-
-    名称保持稳定：不使用会每天变化的测速结果前缀，直接使用清洗后的源名称。
-    同一 API 有多个候选时按 (源key, 名称, API) 排序选择，结果与测速排序无关。
-    """
+def _collect_cms_sources(sites):
+    """收集去重且顺序稳定的 CMS 源列表（供 DecoTV / uzVideo 复用）。"""
     candidates = {}
     for s in sites:
         if not isinstance(s, dict) or s.get("type") not in (0, 1):
@@ -1165,18 +1258,38 @@ def build_decotv_config(sites, lives, cache_time: int = 7200) -> dict:
         if prev is None or sig < prev[0]:
             candidates[api] = (sig, s, name)
 
-    api_site = {}
+    entries = []
     used_keys = set()
     for api in sorted(candidates, key=lambda u: candidates[u][0]):
         _, s, name = candidates[api]
         key = _unique_slug(s.get("key") or _host(api), used_keys, _host(api) or "site")
-        item = {"api": api, "name": name}
-        if is_adult_item(s):
-            item["is_adult"] = True
         detail = s.get("detail")
-        if isinstance(detail, str) and detail.startswith(("http://", "https://")):
-            item["detail"] = detail
-        api_site[key] = item
+        if not (isinstance(detail, str) and detail.startswith(("http://", "https://"))):
+            detail = ""
+        entries.append({
+            "key": key,
+            "api": api,
+            "name": name,
+            "is_adult": is_adult_item(s),
+            "detail": detail,
+        })
+    return entries
+
+
+def build_decotv_config(sites, lives, cache_time: int = 7200) -> dict:
+    """从已过滤的 TVBox 站点/直播生成 DecoTV 订阅配置（api_site + lives）。
+
+    名称保持稳定：不使用会每天变化的测速结果前缀，直接使用清洗后的源名称。
+    同一 API 有多个候选时按 (源key, 名称, API) 排序选择，结果与测速排序无关。
+    """
+    api_site = {}
+    for e in _collect_cms_sources(sites):
+        item = {"api": e["api"], "name": e["name"]}
+        if e["is_adult"]:
+            item["is_adult"] = True
+        if e["detail"]:
+            item["detail"] = e["detail"]
+        api_site[e["key"]] = item
 
     decotv_lives = {}
     used_live_keys = set()
@@ -1202,6 +1315,36 @@ def build_decotv_config(sites, lives, cache_time: int = 7200) -> dict:
     if decotv_lives:
         cfg["lives"] = decotv_lives
     return cfg
+
+
+def build_uzvideo_sources(sites, mode: str = "all", simple_apis=None) -> list:
+    """生成 uzVideo 订阅源（官方 video_sources_default.json 兼容的数组格式）。
+
+    mode: all / nonadult / adult
+    simple_apis: 可选，仅按该 API 顺序输出简洁版源
+    """
+    entries = _collect_cms_sources(sites)
+    if simple_apis is not None:
+        pos = {api: i for i, api in enumerate(simple_apis)}
+        entries = [e for e in entries if e["api"] in pos]
+        entries.sort(key=lambda e: pos[e["api"]])
+    if mode == "nonadult":
+        entries = [e for e in entries if not e["is_adult"]]
+    elif mode == "adult":
+        entries = [e for e in entries if e["is_adult"]]
+
+    out = []
+    for e in entries:
+        name = e["name"]
+        if e["is_adult"] and "🔞" not in name and "18+" not in name:
+            name = f"🔞 {name}"
+        item = {"api": e["api"], "name": name}
+        if e["is_adult"]:
+            # 与 uzVideo 官方成人源清单 video_sources_sese.json 保持一致的标记
+            item["isLock"] = True
+            item["noHistory"] = True
+        out.append(item)
+    return out
 
 
 def _base_url() -> str:
@@ -1258,6 +1401,14 @@ padding:2px 10px;font-size:.8rem;margin-right:6px}}</style></head><body>
   <li>文件: {link(meta.get('decotv_file') or 'decotv.txt')}</li>
 </ul>
 <p>使用方式：DecoTV 后台 → 配置文件/配置订阅，把上面的 gh 代理地址填入订阅 URL 即可。</p>
+<h2>uzVideo 订阅源（JSON 数组）</h2>
+<ul>
+  <li><b>简洁版</b>: {link('uzvideo.json')} / gh代理: {plink('uzvideo_cn.json')}</li>
+  <li><b>全部</b>: {link('uzvideo_full.json')} / gh代理: {plink('uzvideo_full_cn.json')}</li>
+  <li><b>非成人</b>: {link('uzvideo_nonadult.json')} / gh代理: {plink('uzvideo_nonadult_cn.json')}</li>
+  <li><b>成人</b>: {link('uzvideo_adult.json')} / gh代理: {plink('uzvideo_adult_cn.json')}</li>
+</ul>
+<p>使用方式：uz影视 → 设置 → 数据管理 → 订阅 → +，填入上面的地址即可。</p>
 <p>代理前缀：{PROXY_PREFIX or '未启用'}</p>
 <p>把上面地址复制到 TVBox / 影视仓 / 丰米(FongMi) 的配置地址即可。</p>
 </body></html>"""

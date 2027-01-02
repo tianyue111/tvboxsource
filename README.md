@@ -34,15 +34,16 @@
 3. 过滤广告/扫码/激活类站点、直播、解析和多仓源（见上表）。
 4. 对 type 3 爬虫站，按本仓库 `spider/custom_spider.jar` 里的实际类名过滤，不支持的类丢弃；
    `drpy` / `py` 等 JS/Python 爬虫不依赖 JAR，直接保留。
-5. 对采集站（type 0/1）做**真实播放测速**：请求列表 → 详情 → 拉 m3u8 → 下载 ts 分片 → 算持续速度。
-6. 按速度排序，输出两套文件：默认 raw 版（给能直连 GitHub 的网络）和 `*_cn.json` 国内代理版。
+5. 对 CMS 采集站做**搜索质量检测**：用无意义关键字请求搜索，若接口仍返回结果（模糊乱匹配，如暴风资源2），自动从所有输出配置中剔除。
+6. 对采集站（type 0/1）做**真实播放测速**：请求列表 → 详情 → 拉 m3u8 → 下载 ts 分片 → 算持续速度。
+7. 按速度排序，输出两套文件：默认 raw 版（给能直连 GitHub 的网络）和 `*_cn.json` 国内代理版。
    - `tvbox.json`：简洁版（最快的前 10 个采集站，**不带 JAR**，开箱即用）
    - `tvbox_full.json`：全部（type 0/1 采集站 + 干净 JAR 支持的 type 3/4 爬虫站）
    - `tvbox_nonadult.json`：**非成人全部**（过滤掉成人站点/直播，其余与全量版一致）
    - `tvbox_adult.json`：**成人全部**（只保留成人站点/直播）
    - `tvbox_multi.json`：多仓版（全部 / 非成人 / 成人 / 简洁版，可在客户端里切换）
    - `*_cn.json`：以上五个文件的国内代理版，`spider` 和所有 GitHub 爬虫地址都走代理
-7. 从抓到的多仓配置（`storeHouse`）里自动发现新的源，越跑越多。
+8. 从抓到的多仓配置（`storeHouse`）里自动发现新的源，越跑越多。
 
 **为什么不再需要扫码？** 因为原来的加固 JAR 已被替换。现在客户端只会下载本仓库的
 [`spider/custom_spider.jar`](./spider/README.md)，它由公开源码构建，不包含 `wexguard`
@@ -100,6 +101,37 @@ https://gh-proxy.org/https://raw.githubusercontent.com/你的用户名/tvboxsour
 ```text
 https://raw.githubusercontent.com/你的用户名/tvboxsource/main/decotv.txt
 ```
+
+---
+
+## uzVideo 订阅源（JSON 数组）
+
+每次更新还会生成 uzVideo 官方 `video_sources_default.json` 兼容格式的订阅源（JSON 数组）：
+
+```json
+[
+  { "api": "https://xxx.com/api.php/provide/vod", "name": "稳定源名称" }
+]
+```
+
+- 源名称保持稳定，不带测速前缀。
+- 成人源会带 `isLock: true`、`noHistory: true`（与 uzVideo 官方成人清单一致），并统一加 `🔞` 前缀。
+- 提供 raw 与 gh 代理（`*_cn.json`）两套地址，以及简洁/全部/非成人/成人分类。
+
+| 分类 | 国外可访问（raw） | 国内 gh 代理 |
+|------|-------------------|--------------|
+| 简洁版 | `uzvideo.json` | `uzvideo_cn.json` |
+| 全部 | `uzvideo_full.json` | `uzvideo_full_cn.json` |
+| 非成人 | `uzvideo_nonadult.json` | `uzvideo_nonadult_cn.json` |
+| 成人 | `uzvideo_adult.json` | `uzvideo_adult_cn.json` |
+
+国内代理示例：
+
+```text
+https://gh-proxy.org/https://raw.githubusercontent.com/你的用户名/tvboxsource/main/uzvideo_nonadult_cn.json
+```
+
+使用方式：uz 影视 → 设置 → 数据管理 → 订阅 → + → 填入链接。
 
 ---
 
