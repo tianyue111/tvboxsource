@@ -1,26 +1,73 @@
 {
-  "updated": "2027-01-02 01:14:32",
+  "updated": "2027-01-02 10:37:29",
   "sources_available": 30,
-  "collect_available": 28,
-  "sites_full": 497,
+  "collect_available": 22,
+  "sites_full": 487,
   "spider": "https://gh-proxy.org/https://raw.githubusercontent.com/tianyue111/tvboxsource/main/spider/custom_spider.jar",
   "homepage": "🎬 豆瓣首页",
   "spider_cn": "https://gh-proxy.org/https://raw.githubusercontent.com/tianyue111/tvboxsource/main/spider/custom_spider.jar",
   "proxy_prefix": "https://gh-proxy.org/",
   "spider_kind": "clean-catvodspider",
   "spider_classes": 119,
-  "sites_nonadult": 425,
+  "sites_nonadult": 415,
   "sites_adult": 72,
   "lives_nonadult": 77,
   "lives_adult": 19,
   "decotv_file": "decotv.txt",
   "decotv_url": "https://gh-proxy.org/https://raw.githubusercontent.com/tianyue111/tvboxsource/main/decotv.txt",
   "decotv_cn_url": "https://gh-proxy.org/https://raw.githubusercontent.com/tianyue111/tvboxsource/main/decotv.txt",
-  "decotv_sites": 127,
+  "decotv_sites": 117,
   "decotv_lives": 77,
   "decotv_encoding": "base58",
   "decotv_format": "decotv-config-json",
-  "unsupported_spider_sites_removed": 1413,
+  "uzvideo_format": "uzvideo-video-sources-json",
+  "uzvideo_url": "https://gh-proxy.org/https://raw.githubusercontent.com/tianyue111/tvboxsource/main/uzvideo.json",
+  "uzvideo_cn_url": "https://gh-proxy.org/https://raw.githubusercontent.com/tianyue111/tvboxsource/main/uzvideo.json",
+  "uzvideo_full_url": "https://gh-proxy.org/https://raw.githubusercontent.com/tianyue111/tvboxsource/main/uzvideo_full.json",
+  "uzvideo_full_cn_url": "https://gh-proxy.org/https://raw.githubusercontent.com/tianyue111/tvboxsource/main/uzvideo_full.json",
+  "uzvideo_nonadult_url": "https://gh-proxy.org/https://raw.githubusercontent.com/tianyue111/tvboxsource/main/uzvideo_nonadult.json",
+  "uzvideo_nonadult_cn_url": "https://gh-proxy.org/https://raw.githubusercontent.com/tianyue111/tvboxsource/main/uzvideo_nonadult.json",
+  "uzvideo_adult_url": "https://gh-proxy.org/https://raw.githubusercontent.com/tianyue111/tvboxsource/main/uzvideo_adult.json",
+  "uzvideo_adult_cn_url": "https://gh-proxy.org/https://raw.githubusercontent.com/tianyue111/tvboxsource/main/uzvideo_adult.json",
+  "uzvideo_sites_full": 117,
+  "uzvideo_sites_nonadult": 82,
+  "uzvideo_sites_adult": 35,
+  "uzn_format": "catvodopen-index.js.md5",
+  "uzn_urls": {
+    "root": {
+      "raw": "https://gh-proxy.org/https://raw.githubusercontent.com/tianyue111/tvboxsource/main/index.js.md5",
+      "cn": "https://gh-proxy.org/https://raw.githubusercontent.com/tianyue111/tvboxsource/main/index.js.md5"
+    },
+    "uzn/all": {
+      "raw": "https://gh-proxy.org/https://raw.githubusercontent.com/tianyue111/tvboxsource/main/uzn/all/index.js.md5",
+      "cn": "https://gh-proxy.org/https://raw.githubusercontent.com/tianyue111/tvboxsource/main/uzn/all/index.js.md5"
+    },
+    "uzn/all_cn": {
+      "raw": "https://gh-proxy.org/https://raw.githubusercontent.com/tianyue111/tvboxsource/main/uzn/all_cn/index.js.md5",
+      "cn": "https://gh-proxy.org/https://raw.githubusercontent.com/tianyue111/tvboxsource/main/uzn/all_cn/index.js.md5"
+    },
+    "uzn/nonadult": {
+      "raw": "https://gh-proxy.org/https://raw.githubusercontent.com/tianyue111/tvboxsource/main/uzn/nonadult/index.js.md5",
+      "cn": "https://gh-proxy.org/https://raw.githubusercontent.com/tianyue111/tvboxsource/main/uzn/nonadult/index.js.md5"
+    },
+    "uzn/nonadult_cn": {
+      "raw": "https://gh-proxy.org/https://raw.githubusercontent.com/tianyue111/tvboxsource/main/uzn/nonadult_cn/index.js.md5",
+      "cn": "https://gh-proxy.org/https://raw.githubusercontent.com/tianyue111/tvboxsource/main/uzn/nonadult_cn/index.js.md5"
+    },
+    "uzn/adult": {
+      "raw": "https://gh-proxy.org/https://raw.githubusercontent.com/tianyue111/tvboxsource/main/uzn/adult/index.js.md5",
+      "cn": "https://gh-proxy.org/https://raw.githubusercontent.com/tianyue111/tvboxsource/main/uzn/adult/index.js.md5"
+    },
+    "uzn/adult_cn": {
+      "raw": "https://gh-proxy.org/https://raw.githubusercontent.com/tianyue111/tvboxsource/main/uzn/adult_cn/index.js.md5",
+      "cn": "https://gh-proxy.org/https://raw.githubusercontent.com/tianyue111/tvboxsource/main/uzn/adult_cn/index.js.md5"
+    }
+  },
+  "uzn_sites_full": 117,
+  "uzn_sites_nonadult": 82,
+  "uzn_sites_adult": 35,
+  "unsupported_spider_sites_removed": 1414,
   "disallowed_type_sites_removed": 0,
-  "ad_keyword_sites_removed": 10
+  "ad_keyword_sites_removed": 10,
+  "fuzzy_search_sites_removed": 10
 }

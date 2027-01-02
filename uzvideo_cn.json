@@ -1,0 +1,52 @@
+[
+  {
+    "api": "https://360zy.com/api.php/provide/vod",
+    "name": "360资源"
+  },
+  {
+    "api": "https://jkunzyapi.com/api.php/provide/vod/",
+    "name": "🔞 鸡坤 | 采集",
+    "isLock": true,
+    "noHistory": true
+  },
+  {
+    "api": "https://apidanaizi.com/api.php/provide/vod",
+    "name": "🔞 大奶子 | 采集",
+    "isLock": true,
+    "noHistory": true
+  },
+  {
+    "api": "https://ikunzyapi.com/api.php/provide/vod/at/xml",
+    "name": "iKun资源"
+  },
+  {
+    "api": "https://naixxzy.com/api.php/provide/vod/",
+    "name": "🔞 奶香 | 采集",
+    "isLock": true,
+    "noHistory": true
+  },
+  {
+    "api": "https://jyzyapi.com/provide/vod/from/jinyingm3u8/at/xml/",
+    "name": "金鹰影视"
+  },
+  {
+    "api": "https://jyzyapi.com/provide/vod/",
+    "name": "🔰金鹰┃影视"
+  },
+  {
+    "api": "https://caiji.maotaizy.cc/api.php/provide/vod/from/mtm3u8/at/json",
+    "name": "茅台影视"
+  },
+  {
+    "api": "https://www.jingpinx.com/api.php/provide/vod/",
+    "name": "🔞 精品 | 采集",
+    "isLock": true,
+    "noHistory": true
+  },
+  {
+    "api": "https://api.ddapi.cc/api.php/provide/vod/",
+    "name": "🔞 滴滴 | 采集",
+    "isLock": true,
+    "noHistory": true
+  }
+]
