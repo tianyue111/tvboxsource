@@ -72,15 +72,24 @@ jobs:
               with open(name, encoding="utf-8") as f:
                   return json.load(f)
 
+          SPEED_NAME_RE = re.compile(r"^\[\s*\d+(?:\.\d+)?\s*(?:ms|KB/s)", re.I)
+
           def check_sites(name, d, allowed_types):
               for s in d.get("sites", []):
                   if s.get("type") not in allowed_types:
                       problems.append(f"{name}: 站点 {s.get('key')!r} type={s.get('type')}")
+                  nm = str(s.get("name", ""))
+                  if SPEED_NAME_RE.match(nm):
+                      problems.append(f"{name}: 站点名称不应含测速/毫秒前缀 -> {nm!r}")
                   blob = json.dumps(s, ensure_ascii=False).lower()
                   if any(w.lower() in blob for w in FORBIDDEN_WORDS):
                       problems.append(f"{name}: 站点 {s.get('key')!r} 命中广告关键字")
                   if any(x in blob for x in FORBIDDEN_DOMAINS):
                       problems.append(f"{name}: 站点 {s.get('key')!r} 使用广告/加固域名")
+              for lv in d.get("lives", []):
+                  nm = str(lv.get("name", ""))
+                  if SPEED_NAME_RE.match(nm):
+                      problems.append(f"{name}: 直播名称不应含测速/毫秒前缀 -> {nm!r}")
               for p in d.get("parses", []):
                   if any(x in json.dumps(p, ensure_ascii=False).lower() for x in FORBIDDEN_DOMAINS):
                       problems.append(f"{name}: 解析 {p.get('name')!r} 使用广告域名")
@@ -156,8 +165,8 @@ jobs:
                           if ln.strip().startswith(("http://", "https://"))]
               if len(src_urls) < 3:
                   problems.append(f"sources.txt: 可用源过少 ({len(src_urls)})")
-              if not re.search(r"^\[\d+ms\] ", src_text, re.M):
-                  problems.append("sources.txt: 缺少真实测速延迟标签")
+              if re.search(r"^\[\s*\d+(?:\.\d+)?\s*ms\s*\]", src_text, re.M):
+                  problems.append("sources.txt: 源名称不应再包含测速毫秒标签")
               if any(x in src_text.lower() for x in FORBIDDEN_DOMAINS):
                   problems.append("sources.txt: 包含广告/加固域名")
 
@@ -178,32 +187,43 @@ jobs:
                       break
               return b"\x00" * pad + body
 
-          decotv_path = "decotv.txt"
-          if not os.path.exists(decotv_path):
-              problems.append("decotv.txt: 文件不存在")
-          else:
-              enc = open(decotv_path, encoding="ascii").read()
+          for decotv_name in ("decotv.txt", "decotv_cn.txt",
+                              "decotv_full.txt", "decotv_full_cn.txt",
+                              "decotv_nonadult.txt", "decotv_nonadult_cn.txt",
+                              "decotv_adult.txt", "decotv_adult_cn.txt"):
+              if not os.path.exists(decotv_name):
+                  problems.append(f"{decotv_name}: 文件不存在")
+                  continue
+              enc = open(decotv_name, encoding="ascii").read()
               if not enc or any(c not in B58 for c in enc):
-                  problems.append("decotv.txt: 不是纯 Base58（不能含空白/换行）")
-              else:
-                  try:
-                      decoded = b58decode(enc).decode("utf-8")
-                      dec = json.loads(decoded)
-                      if not isinstance(dec.get("api_site"), dict) or not dec["api_site"]:
-                          problems.append("decotv.txt: api_site 为空或格式错误")
-                      for k, v in (dec.get("api_site") or {}).items():
-                          nm = str((v or {}).get("name", ""))
-                          if re.match(r"^\[\d+(?:\.\d+)?KB/s", nm):
-                              problems.append(f"decotv.txt: 源名称不应包含随机测速前缀 {k!r} -> {nm!r}")
-                      blob = json.dumps(dec, ensure_ascii=False).lower()
-                      if any(x in blob for x in FORBIDDEN_DOMAINS):
-                          problems.append("decotv.txt: 含广告/加固域名")
-                      if any(w.lower() in blob for w in FORBIDDEN_WORDS):
-                          problems.append("decotv.txt: 命中广告关键字")
-                  except Exception as e:
-                      problems.append(f"decotv.txt: Base58/JSON 校验失败 -> {e}")
+                  problems.append(f"{decotv_name}: 不是纯 Base58（不能含空白/换行）")
+                  continue
+              try:
+                  decoded = b58decode(enc).decode("utf-8")
+                  dec = json.loads(decoded)
+                  if not isinstance(dec.get("api_site"), dict) or not dec["api_site"]:
+                      problems.append(f"{decotv_name}: api_site 为空或格式错误")
+                  if not isinstance(dec.get("lives"), dict):
+                      problems.append(f"{decotv_name}: lives 缺失或格式错误")
+                  for k, v in (dec.get("api_site") or {}).items():
+                      nm = str((v or {}).get("name", ""))
+                      if SPEED_NAME_RE.match(nm):
+                          problems.append(f"{decotv_name}: 源名称不应包含测速前缀 {k!r} -> {nm!r}")
+                  for k, v in (dec.get("lives") or {}).items():
+                      nm = str((v or {}).get("name", ""))
+                      if SPEED_NAME_RE.match(nm):
+                          problems.append(f"{decotv_name}: 直播名称不应包含测速前缀 {k!r} -> {nm!r}")
+                  blob = json.dumps(dec, ensure_ascii=False).lower()
+                  if any(x in blob for x in FORBIDDEN_DOMAINS):
+                      problems.append(f"{decotv_name}: 含广告/加固域名")
+                  if any(w.lower() in blob for w in FORBIDDEN_WORDS):
+                      problems.append(f"{decotv_name}: 命中广告关键字")
+                  if "nonadult" in decotv_name and any(m.lower() in blob for m in ADULT_MARKERS):
+                      problems.append(f"{decotv_name}: 成人内容混入非成人配置")
+              except Exception as e:
+                  problems.append(f"{decotv_name}: Base58/JSON 校验失败 -> {e}")
 
-          # 校验 uzVideo 订阅源（JSON 数组格式）
+          # 校验 uzVideo all-in-one 订阅源（vod + live）
           for fname in ("uzvideo.json", "uzvideo_cn.json",
                         "uzvideo_full.json", "uzvideo_full_cn.json",
                         "uzvideo_nonadult.json", "uzvideo_nonadult_cn.json",
@@ -212,25 +232,34 @@ jobs:
                   problems.append(f"{fname}: 文件不存在")
                   continue
               try:
-                  arr = json.load(open(fname, encoding="utf-8"))
-                  if not isinstance(arr, list):
-                      problems.append(f"{fname}: 必须是 JSON 数组")
+                  obj = json.load(open(fname, encoding="utf-8"))
+                  if not isinstance(obj, dict):
+                      problems.append(f"{fname}: 必须是 JSON 对象（含 vod/live）")
                       continue
-                  for it in arr:
-                      if not isinstance(it, dict) or not str(it.get("api", "")).startswith(("http://", "https://")):
-                          problems.append(f"{fname}: 条目缺少合法 api")
-                          break
-                      nm = str(it.get("name", ""))
-                      if not nm or re.match(r"^\[\d+(?:\.\d+)?KB/s", nm):
-                          problems.append(f"{fname}: 源名称缺失或含随机测速前缀 -> {nm!r}")
-                          break
-                      blob_it = json.dumps(it, ensure_ascii=False).lower()
-                      if any(x in blob_it for x in FORBIDDEN_DOMAINS):
-                          problems.append(f"{fname}: 含广告/加固域名")
-                          break
-                      if any(w.lower() in blob_it for w in FORBIDDEN_WORDS):
-                          problems.append(f"{fname}: 命中广告关键字")
-                          break
+                  if not isinstance(obj.get("vod"), list) or not isinstance(obj.get("live"), list):
+                      problems.append(f"{fname}: 缺少 vod 或 live 数组")
+                      continue
+                  for kind in ("vod", "live"):
+                      for it in obj.get(kind, []):
+                          api = str(it.get("api", "")) if isinstance(it, dict) else ""
+                          if not api.startswith(("http://", "https://")):
+                              problems.append(f"{fname}: {kind} 条目缺少合法 api")
+                              break
+                          nm = str(it.get("name", ""))
+                          if not nm or SPEED_NAME_RE.match(nm):
+                              problems.append(f"{fname}: {kind} 名称缺失或含测速前缀 -> {nm!r}")
+                              break
+                          blob_it = json.dumps(it, ensure_ascii=False).lower()
+                          if any(x in blob_it for x in FORBIDDEN_DOMAINS):
+                              problems.append(f"{fname}: 含广告/加固域名")
+                              break
+                          if any(w.lower() in blob_it for w in FORBIDDEN_WORDS):
+                              problems.append(f"{fname}: 命中广告关键字")
+                              break
+                  if "nonadult" in fname:
+                      blob_obj = json.dumps(obj, ensure_ascii=False).lower()
+                      if any(m.lower() in blob_obj for m in ADULT_MARKERS):
+                          problems.append(f"{fname}: 成人内容混入非成人配置")
               except Exception as e:
                   problems.append(f"{fname}: JSON 校验失败 -> {e}")
 
@@ -262,7 +291,9 @@ jobs:
         run: |
           git config user.name  "tvbox-bot"
           git config user.email "tvbox-bot@users.noreply.github.com"
-          git add sources.txt decotv.txt index.js index.js.md5 uzn \
+          git add sources.txt index.js index.js.md5 uzn \
+                  decotv.txt decotv_cn.txt decotv_full.txt decotv_full_cn.txt \
+                  decotv_nonadult.txt decotv_nonadult_cn.txt decotv_adult.txt decotv_adult_cn.txt \
                   uzvideo.json uzvideo_cn.json \
                   uzvideo_full.json uzvideo_full_cn.json \
                   uzvideo_nonadult.json uzvideo_nonadult_cn.json \

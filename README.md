@@ -70,7 +70,15 @@
 
 ## DecoTV 配置订阅（JSON + Base58）
 
-每次更新会额外生成 `decotv.txt`，内容为 **Base58 编码的 DecoTV 配置 JSON**，
+每次更新会生成三种分类（全部 / 非成人 / 成人）的 **Base58 编码 DecoTV 配置 JSON**，
+每种分类都同时包含点播 `api_site` 与直播 `lives`，并提供 raw / gh 代理版：
+
+| 分类 | raw | gh 代理 |
+|------|-----|---------|
+| 全部 | `decotv_full.txt`（`decotv.txt` 为同内容别名） | `decotv_full_cn.txt` / `decotv_cn.txt` |
+| 非成人 | `decotv_nonadult.txt` | `decotv_nonadult_cn.txt` |
+| 成人 | `decotv_adult.txt` | `decotv_adult_cn.txt` |
+
 字段符合 DecoTV 的配置订阅格式：
 
 ```json
@@ -85,15 +93,23 @@
 }
 ```
 
+- 全部配置包含所有点播与直播源；非成人配置只含非成人点播/直播；成人配置只含成人点播/直播。
 - 仅收录已过滤、真实测速可用的 CMS 源（type 0/1），成人站点会标记 `is_adult: true`。
-- 源名称保持稳定：不使用每天变化的测速结果作为前缀，同一源下次出现时名称一致（源可正常新增/删除）。
+- 所有源名称保持稳定，不带测速/毫秒前缀。
 - 文件本身是纯 Base58 字符串（无换行），与 DecoTV 使用的 `bs58` 解码兼容。
-- 每日任务会自动更新并提交 `decotv.txt`。
+- 每日任务会自动更新并提交所有 `decotv*.txt`。
 
-在 DecoTV 后台「配置订阅」中填入下面这个 **gh 代理地址**：
+在 DecoTV 后台「配置订阅」中填入下面这个 **gh 代理地址**（全部）：
 
 ```text
-https://gh-proxy.org/https://raw.githubusercontent.com/你的用户名/tvboxsource/main/decotv.txt
+https://gh-proxy.org/https://raw.githubusercontent.com/你的用户名/tvboxsource/main/decotv_full_cn.txt
+```
+
+非成人 / 成人 gh 代理地址：
+
+```text
+https://gh-proxy.org/https://raw.githubusercontent.com/你的用户名/tvboxsource/main/decotv_nonadult_cn.txt
+https://gh-proxy.org/https://raw.githubusercontent.com/你的用户名/tvboxsource/main/decotv_adult_cn.txt
 ```
 
 也可以使用 raw 地址（能直连 GitHub 时）：
@@ -104,24 +120,31 @@ https://raw.githubusercontent.com/你的用户名/tvboxsource/main/decotv.txt
 
 ---
 
-## uzVideo 订阅源（JSON 数组）
+## uzVideo 订阅源（all-in-one，含点播 + 直播）
 
-每次更新还会生成 uzVideo 官方 `video_sources_default.json` 兼容格式的订阅源（JSON 数组）：
+每次更新会生成 uzVideo all-in-one JSON 订阅源，同时包含点播 `vod` 与直播 `live`：
 
 ```json
-[
-  { "api": "https://xxx.com/api.php/provide/vod", "name": "稳定源名称" }
-]
+{
+  "panTools": [],
+  "danMu": [],
+  "recommend": [],
+  "live": [
+    { "name": "直播源名称", "api": "https://xxx/live.txt", "type": 10 }
+  ],
+  "vod": [
+    { "name": "点播源名称", "api": "https://xxx.com/api.php/provide/vod", "type": 0 }
+  ]
+}
 ```
 
-- 源名称保持稳定，不带测速前缀。
-- 成人源会带 `isLock: true`、`noHistory: true`（与 uzVideo 官方成人清单一致），并统一加 `🔞` 前缀。
-- 提供 raw 与 gh 代理（`*_cn.json`）两套地址，以及简洁/全部/非成人/成人分类。
+- 三种分类（全部 / 非成人 / 成人）都同时包含点播与直播，并分别按成人关键字划分。
+- 所有源名称保持稳定，不带测速/毫秒前缀；成人源加 `🔞` 前缀并带 `isLock`、`noHistory` 标记。
+- 提供 raw 与 gh 代理（`*_cn.json`）两套地址。
 
 | 分类 | 国外可访问（raw） | 国内 gh 代理 |
 |------|-------------------|--------------|
-| 简洁版 | `uzvideo.json` | `uzvideo_cn.json` |
-| 全部 | `uzvideo_full.json` | `uzvideo_full_cn.json` |
+| 全部 | `uzvideo_full.json`（`uzvideo.json` 同内容） | `uzvideo_full_cn.json` |
 | 非成人 | `uzvideo_nonadult.json` | `uzvideo_nonadult_cn.json` |
 | 成人 | `uzvideo_adult.json` | `uzvideo_adult_cn.json` |
 
@@ -287,7 +310,7 @@ docker run -d --name tvboxsource --restart unless-stopped \
 1. 任务以 `sources.txt` 里的地址为基础逐个真实请求测速；
 2. 从多仓配置（`storeHouse` / `urls` / `sources` / `repos`）中递归发现更多全网源地址并继续抓取测速；
 3. 只保留能返回有效 TVBox 配置（`sites` / `lives` / `parses` / `storeHouse`）的可用源；
-4. 按**本次真实测速延迟从低到高**排序，重写 `sources.txt` 的 `[延迟ms] 名称` 标签，移除死链/超时/非配置地址；
+4. 按**本次真实测速延迟从低到高**排序，重写 `sources.txt` 的源名称（不显示毫秒），移除死链/超时/非配置地址；
 5. GitHub Actions 会把更新后的 `sources.txt` 和生成的 JSON 一起提交，第二天的任务继续以这份可靠清单为基础。
 
 > 如果某次网络异常导致可用源少于 3 个，任务会保留原 `sources.txt` 不覆盖，避免清空可靠清单。
@@ -300,8 +323,8 @@ docker run -d --name tvboxsource --restart unless-stopped \
 # 每行一个地址
 https://raw.githubusercontent.com/xxx/yyy/main/config.json
 
-# 也可以带名字（[..] 开头那行会被当作名字）
-[我的源]
+# 也可以带名字（名称单独一行，下一行 URL）
+我的源
 https://example.com/tvbox.json
 ```
 

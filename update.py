@@ -623,11 +623,25 @@ def test_search_quality(api: str, use_proxy: bool = False) -> bool:
     return True
 
 
+_SPEED_PREFIX_RE = re.compile(
+    r"^\[\s*\d+(?:\.\d+)?\s*(?:ms|KB/s)[^\]]*\]\s*", re.I)
+
+
+def strip_speed_prefix(name, fallback: str = "") -> str:
+    """去掉名称开头的测速/延迟前缀，如 [197ms|我的]、[800KB/s|100ms|稳]。"""
+    text = str(name or "").strip()
+    text = _SPEED_PREFIX_RE.sub("", text).strip()
+    if not text:
+        text = str(fallback or "").strip()
+    return text
+
+
 # ────────────────────────────── 源清单 ──────────────────────────────
 def load_seed(path: str):
-    """支持两种格式:
+    """支持三种格式:
        1) 每行一个 URL (# 开头为注释)
-       2) [延迟] 名称 + 下一行 URL  (与旧版 sources.txt 兼容)
+       2) 名称 + 下一行 URL
+       3) [延迟] 名称 + 下一行 URL  (兼容旧版 sources.txt)
     """
     out, pending = [], ""
     if not os.path.exists(path):
@@ -637,14 +651,12 @@ def load_seed(path: str):
             line = raw.strip()
             if not line or line.startswith("#"):
                 continue
-            m = re.match(r'^\[[^\]]*\]\s*(.*)$', line)
-            if m:
-                pending = m.group(1).strip()
-                continue
-            if line.startswith("http"):
-                name = pending or urlparse(line).netloc
+            if line.startswith(("http://", "https://")):
+                name = strip_speed_prefix(pending) or urlparse(line).netloc
                 out.append((name, line))
                 pending = ""
+            else:
+                pending = strip_speed_prefix(line)
     # 去重保序
     seen, res = set(), []
     for n, u in out:
@@ -703,20 +715,19 @@ def discover_from(data, source_url: str):
 
 
 def write_sources(path: str, items, ts: str) -> bool:
-    """把真实测速后的可用源按延迟从低到高写回 sources.txt。"""
+    """把真实测速后的可用源按延迟从低到高写回 sources.txt（名称不显示毫秒）。"""
     if not items:
         return False
     lines = [
-        f"# 自动更新于 {ts}（本文件由 update.py 真实测速后自动生成，按延迟从快到慢排序）",
-        "# 格式: [延迟ms] 名称，下一行 URL",
+        f"# 自动更新于 {ts}（本文件由 update.py 真实测速后自动生成，已按延迟从快到慢排序）",
+        "# 格式: 源名称，下一行 URL",
         "",
     ]
     for name, url, ms in items:
-        safe_name = re.sub(r"\s+", " ", str(name or urlparse(url).netloc)).strip()
-        safe_name = re.sub(r"^\[[^\]]*\]\s*", "", safe_name)
+        safe_name = re.sub(r"\s+", " ", strip_speed_prefix(name)).strip()
         if not safe_name or safe_name.startswith(("http://", "https://")):
             safe_name = urlparse(url).netloc
-        lines.append(f"[{int(ms)}ms] {safe_name}")
+        lines.append(safe_name)
         lines.append(url)
         lines.append("")
     content = "\n".join(lines).rstrip() + "\n"
@@ -853,7 +864,7 @@ def main() -> int:
                 dropped["ad"] += 1
                 continue
             site_keys.add(key)
-            clean["name"] = f"[{lat}ms|{name}] {clean.get('name', key)}"
+            clean["name"] = strip_speed_prefix(clean.get("name"), key)
             clean["_lat"] = lat
             all_sites.append(clean)
             api = clean.get("api", "")
@@ -1065,7 +1076,7 @@ def main() -> int:
                   if u in multi_safe and not is_blocked_url(u)]
     pa = [x for x in safe_avail if x[0] in pinned_repos]
     oa = [x for x in safe_avail if x[0] not in pinned_repos]
-    store += [{"sourceName": f"[{lat}ms] {name}", "sourceUrl": url}
+    store += [{"sourceName": strip_speed_prefix(name, urlparse(url).netloc), "sourceUrl": url}
               for name, url, lat in pa + oa]
     multi = normalize_proxy({"storeHouse": store})
     _write(os.path.join(OUT_DIR, "tvbox_multi.json"), multi)
@@ -1077,12 +1088,11 @@ def main() -> int:
         clean_name = api.split("/")[2] if "//" in api else api
         for s in all_sites:
             if s.get("api") == api:
-                clean_name = re.sub(r'^\[.*?\]\s*', '', s.get("name", clean_name))
+                clean_name = strip_speed_prefix(s.get("name"), clean_name)
                 break
-        stable = "稳" if speed > 500 else "中" if speed > 100 else "慢"
         collect_sites.append({
             "key": clean_name,
-            "name": f"[{speed}KB/s|{ttfb}ms|{stable}] {clean_name}",
+            "name": clean_name,
             "type": stype, "api": api,
             "searchable": 1, "quickSearch": 1, "filterable": 0,
         })
@@ -1127,38 +1137,55 @@ def main() -> int:
     print(f"  国内代理版: 5 个文件 (代理前缀 {PROXY_PREFIX or '未启用'})")
 
     # ── 6.2 DecoTV 订阅配置（Base58 编码） ──
-    # DecoTV 的“配置订阅”要求：订阅地址返回 Base58 编码的 JSON，解码后格式为：
-    # {"cache_time":7200,"api_site":{key:{name,api,is_adult?}},"lives":{key:{name,url,ua?,epg?}}}
-    # 这里从已真实测速/过滤的 CMS 源(type 0/1)生成，成人站点带 is_adult=true，
-    # 客户端可通过 gh 代理直接拉取本文件。
-    decotv_cfg = build_decotv_config(all_sites, nonadult_lives, DECOTV_CACHE_TIME)
-    decotv_path = os.path.join(OUT_DIR, DECOTV_FILE)
-    _write_base58(decotv_path, decotv_cfg)
-    decotv_raw_url = (base + DECOTV_FILE) if base else ""
-    decotv_cn_url = proxy_github(decotv_raw_url) if decotv_raw_url else ""
-    print(f"  DecoTV 订阅: {len(decotv_cfg['api_site'])} 站点 / "
-          f"{len(decotv_cfg['lives'])} 直播 (Base58) -> {DECOTV_FILE}")
-    if decotv_cn_url:
-        print(f"    gh 代理地址: {decotv_cn_url}")
+    # 三种分类（all / 非成人 / 成人）均包含点播 api_site 与直播 lives，
+    # 同时输出 raw 版与 gh 代理版 *_cn.txt。
+    decotv_variants = [
+        (DECOTV_FILE, all_sites, all_lives),
+        ("decotv_full.txt", all_sites, all_lives),
+        ("decotv_nonadult.txt", nonadult_sites, nonadult_lives),
+        ("decotv_adult.txt", adult_sites, adult_lives),
+    ]
+    decotv_cfgs = {}
+    decotv_urls = {}
+    for fname, sites_sub, lives_sub in decotv_variants:
+        cfg = build_decotv_config(sites_sub, lives_sub, DECOTV_CACHE_TIME)
+        decotv_cfgs[fname] = cfg
+        _write_base58(os.path.join(OUT_DIR, fname), cfg)
+        cn_name = fname[:-4] + "_cn.txt"
+        _write_base58(os.path.join(OUT_DIR, cn_name), to_cn_config(cfg))
+        raw_url = (base + fname) if base else ""
+        decotv_urls[fname] = {"raw": raw_url,
+                              "cn": proxy_github(raw_url) if raw_url else ""}
+    decotv_cfg = decotv_cfgs[DECOTV_FILE]
+    decotv_raw_url = decotv_urls[DECOTV_FILE]["raw"]
+    decotv_cn_url = decotv_urls[DECOTV_FILE]["cn"]
+    print(f"  DecoTV 订阅: 全部 {len(decotv_cfgs['decotv_full.txt']['api_site'])} 站点/"
+          f"{len(decotv_cfgs['decotv_full.txt'].get('lives', {}))} 直播 / "
+          f"非成人 {len(decotv_cfgs['decotv_nonadult.txt']['api_site'])} 站点/"
+          f"{len(decotv_cfgs['decotv_nonadult.txt'].get('lives', {}))} 直播 / "
+          f"成人 {len(decotv_cfgs['decotv_adult.txt']['api_site'])} 站点/"
+          f"{len(decotv_cfgs['decotv_adult.txt'].get('lives', {}))} 直播 (raw + gh 代理版)")
 
-    # ── 6.3 uzVideo 订阅源（官方 video_sources JSON 数组格式） ──
-    # uzVideo 支持直接订阅 JSON 数组：[{"api":"...","name":"..."}]
-    # 输出 raw + gh 代理版（*_cn.json），覆盖简洁/全部/非成人/成人分类。
-    simple_apis = [api for _, _, api, _ in collect_results[:SIMPLE_LIMIT]]
-    uz_outputs = {
-        "uzvideo.json": build_uzvideo_sources(all_sites, "all", simple_apis=simple_apis),
-        "uzvideo_full.json": build_uzvideo_sources(all_sites, "all"),
-        "uzvideo_nonadult.json": build_uzvideo_sources(all_sites, "nonadult"),
-        "uzvideo_adult.json": build_uzvideo_sources(all_sites, "adult"),
-    }
-    for fname, data in uz_outputs.items():
-        _write(os.path.join(OUT_DIR, fname), normalize_proxy(data))
+    # ── 6.3 uzVideo 订阅源（all-in-one，同时包含 vod 与 live） ──
+    # 输出 raw + gh 代理版（*_cn.json），三种分类都同时含点播与直播。
+    uz_outputs = {}
+    for fname, mode in (
+        ("uzvideo.json", "all"),
+        ("uzvideo_full.json", "all"),
+        ("uzvideo_nonadult.json", "nonadult"),
+        ("uzvideo_adult.json", "adult"),
+    ):
+        cfg = build_uzvideo_config(all_sites, all_lives, mode)
+        uz_outputs[fname] = cfg
+        _write(os.path.join(OUT_DIR, fname), normalize_proxy(cfg))
         cn_name = fname[:-5] + "_cn.json"
-        _write(os.path.join(OUT_DIR, cn_name), proxy_deep(data))
-    print(f"  uzVideo 订阅: 简洁 {len(uz_outputs['uzvideo.json'])} / "
-          f"全部 {len(uz_outputs['uzvideo_full.json'])} / "
-          f"非成人 {len(uz_outputs['uzvideo_nonadult.json'])} / "
-          f"成人 {len(uz_outputs['uzvideo_adult.json'])} (raw + gh 代理版)")
+        _write(os.path.join(OUT_DIR, cn_name), proxy_deep(cfg))
+    print(f"  uzVideo 订阅: 全部 {len(uz_outputs['uzvideo_full.json']['vod'])} 站点/"
+          f"{len(uz_outputs['uzvideo_full.json']['live'])} 直播 / "
+          f"非成人 {len(uz_outputs['uzvideo_nonadult.json']['vod'])} 站点/"
+          f"{len(uz_outputs['uzvideo_nonadult.json']['live'])} 直播 / "
+          f"成人 {len(uz_outputs['uzvideo_adult.json']['vod'])} 站点/"
+          f"{len(uz_outputs['uzvideo_adult.json']['live'])} 直播 (raw + gh 代理版)")
 
     # ── 6.4 猫源（CatVodOpen / 猫影视 JS 源）订阅格式 ──
     # 客户端订阅地址填 index.js.md5，读取 md5 后再加载同目录 index.js。
@@ -1201,11 +1228,15 @@ def main() -> int:
             "decotv_file": DECOTV_FILE,
             "decotv_url": decotv_raw_url,
             "decotv_cn_url": decotv_cn_url,
+            "decotv_urls": decotv_urls,
             "decotv_sites": len(decotv_cfg["api_site"]),
-            "decotv_lives": len(decotv_cfg["lives"]),
+            "decotv_lives": len(decotv_cfg.get("lives", {})),
             "decotv_encoding": "base58",
             "decotv_format": "decotv-config-json",
-            "uzvideo_format": "uzvideo-video-sources-json",
+            "uzvideo_format": "uzvideo-aio-json",
+            "uzvideo_lives_full": len(uz_outputs["uzvideo_full.json"]["live"]),
+            "uzvideo_lives_nonadult": len(uz_outputs["uzvideo_nonadult.json"]["live"]),
+            "uzvideo_lives_adult": len(uz_outputs["uzvideo_adult.json"]["live"]),
             "uzvideo_url": (base + "uzvideo.json") if base else "",
             "uzvideo_cn_url": proxy_github(base + "uzvideo.json") if base else "",
             "uzvideo_full_url": (base + "uzvideo_full.json") if base else "",
@@ -1214,9 +1245,9 @@ def main() -> int:
             "uzvideo_nonadult_cn_url": proxy_github(base + "uzvideo_nonadult.json") if base else "",
             "uzvideo_adult_url": (base + "uzvideo_adult.json") if base else "",
             "uzvideo_adult_cn_url": proxy_github(base + "uzvideo_adult.json") if base else "",
-            "uzvideo_sites_full": len(uz_outputs["uzvideo_full.json"]),
-            "uzvideo_sites_nonadult": len(uz_outputs["uzvideo_nonadult.json"]),
-            "uzvideo_sites_adult": len(uz_outputs["uzvideo_adult.json"]),
+            "uzvideo_sites_full": len(uz_outputs["uzvideo_full.json"]["vod"]),
+            "uzvideo_sites_nonadult": len(uz_outputs["uzvideo_nonadult.json"]["vod"]),
+            "uzvideo_sites_adult": len(uz_outputs["uzvideo_adult.json"]["vod"]),
             "uzn_format": "catvodopen-index.js.md5",
             "uzn_urls": uzn_urls,
             "uzn_sites_full": uzn_counts.get("index.js", 0),
@@ -1293,9 +1324,7 @@ def _collect_cms_sources(sites):
         api = str(s.get("api", "")).strip()
         if not api.startswith(("http://", "https://")):
             continue
-        name = re.sub(r"^\[[^\]]*\]\s*", "", str(s.get("name", ""))).strip()
-        if not name:
-            name = _host(api) or api
+        name = strip_speed_prefix(s.get("name")) or _host(api) or api
         sig = (str(s.get("key", "")), name, api)
         prev = candidates.get(api)
         if prev is None or sig < prev[0]:
@@ -1390,34 +1419,55 @@ def write_cat_bundle(out_dir: str, relpath: str, template: str, sources: list) -
         f.write(md5)
 
 
-def build_uzvideo_sources(sites, mode: str = "all", simple_apis=None) -> list:
-    """生成 uzVideo 订阅源（官方 video_sources_default.json 兼容的数组格式）。
+def build_uzvideo_config(sites, lives, mode: str = "all") -> dict:
+    """生成 uzVideo all-in-one 订阅配置，同时包含点播 vod 与直播 live。
 
     mode: all / nonadult / adult
-    simple_apis: 可选，仅按该 API 顺序输出简洁版源
     """
     entries = _collect_cms_sources(sites)
-    if simple_apis is not None:
-        pos = {api: i for i, api in enumerate(simple_apis)}
-        entries = [e for e in entries if e["api"] in pos]
-        entries.sort(key=lambda e: pos[e["api"]])
     if mode == "nonadult":
         entries = [e for e in entries if not e["is_adult"]]
     elif mode == "adult":
         entries = [e for e in entries if e["is_adult"]]
 
-    out = []
+    vod = []
     for e in entries:
         name = e["name"]
         if e["is_adult"] and "🔞" not in name and "18+" not in name:
             name = f"🔞 {name}"
-        item = {"api": e["api"], "name": name}
+        item = {"api": e["api"], "name": name, "type": 0}
         if e["is_adult"]:
-            # 与 uzVideo 官方成人源清单 video_sources_sese.json 保持一致的标记
             item["isLock"] = True
             item["noHistory"] = True
-        out.append(item)
-    return out
+        vod.append(item)
+
+    live_entries = []
+    seen_urls = set()
+    for l in lives:
+        if not isinstance(l, dict):
+            continue
+        url = str(l.get("url", "")).strip()
+        if not url.startswith(("http://", "https://")) or url in seen_urls:
+            continue
+        seen_urls.add(url)
+        is_adult = is_adult_item(l)
+        if mode == "nonadult" and is_adult:
+            continue
+        if mode == "adult" and not is_adult:
+            continue
+        name = strip_speed_prefix(l.get("name"), _host(url) or "直播")
+        if is_adult and "🔞" not in name and "18+" not in name:
+            name = f"🔞 {name}"
+        item = {"name": name, "api": url, "type": 10}
+        live_entries.append(item)
+
+    return {
+        "panTools": [],
+        "danMu": [],
+        "recommend": [],
+        "live": live_entries,
+        "vod": vod,
+    }
 
 
 def _base_url() -> str:
@@ -1468,15 +1518,15 @@ padding:2px 10px;font-size:.8rem;margin-right:6px}}</style></head><body>
   <li><b>成人全部</b>: {plink('tvbox_adult_cn.json')}</li>
   <li><b>多仓版</b>: {plink('tvbox_multi_cn.json')}</li>
 </ul>
-<h2>DecoTV 配置订阅（JSON + Base58）</h2>
+<h2>DecoTV 配置订阅（JSON + Base58，含点播+直播）</h2>
 <ul>
-  <li><b>gh 代理订阅地址</b>: <a href="{meta.get('decotv_cn_url') or '#'}">{meta.get('decotv_cn_url') or '未配置'}</a></li>
-  <li>文件: {link(meta.get('decotv_file') or 'decotv.txt')}</li>
+  <li><b>全部</b>: {link('decotv_full.txt')} / gh代理: {plink('decotv_full_cn.txt')}</li>
+  <li><b>非成人</b>: {link('decotv_nonadult.txt')} / gh代理: {plink('decotv_nonadult_cn.txt')}</li>
+  <li><b>成人</b>: {link('decotv_adult.txt')} / gh代理: {plink('decotv_adult_cn.txt')}</li>
 </ul>
 <p>使用方式：DecoTV 后台 → 配置文件/配置订阅，把上面的 gh 代理地址填入订阅 URL 即可。</p>
-<h2>uzVideo 订阅源（JSON 数组）</h2>
+<h2>uzVideo 订阅源（all-in-one，含点播+直播）</h2>
 <ul>
-  <li><b>简洁版</b>: {link('uzvideo.json')} / gh代理: {plink('uzvideo_cn.json')}</li>
   <li><b>全部</b>: {link('uzvideo_full.json')} / gh代理: {plink('uzvideo_full_cn.json')}</li>
   <li><b>非成人</b>: {link('uzvideo_nonadult.json')} / gh代理: {plink('uzvideo_nonadult_cn.json')}</li>
   <li><b>成人</b>: {link('uzvideo_adult.json')} / gh代理: {plink('uzvideo_adult_cn.json')}</li>
