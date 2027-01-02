@@ -1,5 +1,5 @@
 {
-  "updated": "2027-01-01 01:26:21",
+  "updated": "2027-01-02 01:14:32",
   "sources_available": 30,
   "collect_available": 28,
   "sites_full": 497,
@@ -16,11 +16,11 @@
   "decotv_file": "decotv.txt",
   "decotv_url": "https://gh-proxy.org/https://raw.githubusercontent.com/tianyue111/tvboxsource/main/decotv.txt",
   "decotv_cn_url": "https://gh-proxy.org/https://raw.githubusercontent.com/tianyue111/tvboxsource/main/decotv.txt",
-  "decotv_sites": 125,
+  "decotv_sites": 127,
   "decotv_lives": 77,
   "decotv_encoding": "base58",
   "decotv_format": "decotv-config-json",
-  "unsupported_spider_sites_removed": 1420,
+  "unsupported_spider_sites_removed": 1413,
   "disallowed_type_sites_removed": 0,
-  "ad_keyword_sites_removed": 11
+  "ad_keyword_sites_removed": 10
 }
