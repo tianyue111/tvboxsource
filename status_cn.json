@@ -1,26 +1,47 @@
 {
-  "updated": "2027-01-02 10:37:29",
-  "sources_available": 30,
-  "collect_available": 22,
-  "sites_full": 487,
+  "updated": "2027-01-02 11:07:50",
+  "sources_available": 29,
+  "collect_available": 23,
+  "sites_full": 467,
   "spider": "https://gh-proxy.org/https://raw.githubusercontent.com/tianyue111/tvboxsource/main/spider/custom_spider.jar",
   "homepage": "🎬 豆瓣首页",
   "spider_cn": "https://gh-proxy.org/https://raw.githubusercontent.com/tianyue111/tvboxsource/main/spider/custom_spider.jar",
   "proxy_prefix": "https://gh-proxy.org/",
   "spider_kind": "clean-catvodspider",
   "spider_classes": 119,
-  "sites_nonadult": 415,
-  "sites_adult": 72,
-  "lives_nonadult": 77,
+  "sites_nonadult": 436,
+  "sites_adult": 31,
+  "lives_nonadult": 68,
   "lives_adult": 19,
   "decotv_file": "decotv.txt",
   "decotv_url": "https://gh-proxy.org/https://raw.githubusercontent.com/tianyue111/tvboxsource/main/decotv.txt",
   "decotv_cn_url": "https://gh-proxy.org/https://raw.githubusercontent.com/tianyue111/tvboxsource/main/decotv.txt",
-  "decotv_sites": 117,
-  "decotv_lives": 77,
+  "decotv_urls": {
+    "decotv.txt": {
+      "raw": "https://gh-proxy.org/https://raw.githubusercontent.com/tianyue111/tvboxsource/main/decotv.txt",
+      "cn": "https://gh-proxy.org/https://raw.githubusercontent.com/tianyue111/tvboxsource/main/decotv.txt"
+    },
+    "decotv_full.txt": {
+      "raw": "https://gh-proxy.org/https://raw.githubusercontent.com/tianyue111/tvboxsource/main/decotv_full.txt",
+      "cn": "https://gh-proxy.org/https://raw.githubusercontent.com/tianyue111/tvboxsource/main/decotv_full.txt"
+    },
+    "decotv_nonadult.txt": {
+      "raw": "https://gh-proxy.org/https://raw.githubusercontent.com/tianyue111/tvboxsource/main/decotv_nonadult.txt",
+      "cn": "https://gh-proxy.org/https://raw.githubusercontent.com/tianyue111/tvboxsource/main/decotv_nonadult.txt"
+    },
+    "decotv_adult.txt": {
+      "raw": "https://gh-proxy.org/https://raw.githubusercontent.com/tianyue111/tvboxsource/main/decotv_adult.txt",
+      "cn": "https://gh-proxy.org/https://raw.githubusercontent.com/tianyue111/tvboxsource/main/decotv_adult.txt"
+    }
+  },
+  "decotv_sites": 116,
+  "decotv_lives": 87,
   "decotv_encoding": "base58",
   "decotv_format": "decotv-config-json",
-  "uzvideo_format": "uzvideo-video-sources-json",
+  "uzvideo_format": "uzvideo-aio-json",
+  "uzvideo_lives_full": 87,
+  "uzvideo_lives_nonadult": 68,
+  "uzvideo_lives_adult": 19,
   "uzvideo_url": "https://gh-proxy.org/https://raw.githubusercontent.com/tianyue111/tvboxsource/main/uzvideo.json",
   "uzvideo_cn_url": "https://gh-proxy.org/https://raw.githubusercontent.com/tianyue111/tvboxsource/main/uzvideo.json",
   "uzvideo_full_url": "https://gh-proxy.org/https://raw.githubusercontent.com/tianyue111/tvboxsource/main/uzvideo_full.json",
@@ -29,9 +50,9 @@
   "uzvideo_nonadult_cn_url": "https://gh-proxy.org/https://raw.githubusercontent.com/tianyue111/tvboxsource/main/uzvideo_nonadult.json",
   "uzvideo_adult_url": "https://gh-proxy.org/https://raw.githubusercontent.com/tianyue111/tvboxsource/main/uzvideo_adult.json",
   "uzvideo_adult_cn_url": "https://gh-proxy.org/https://raw.githubusercontent.com/tianyue111/tvboxsource/main/uzvideo_adult.json",
-  "uzvideo_sites_full": 117,
-  "uzvideo_sites_nonadult": 82,
-  "uzvideo_sites_adult": 35,
+  "uzvideo_sites_full": 116,
+  "uzvideo_sites_nonadult": 105,
+  "uzvideo_sites_adult": 11,
   "uzn_format": "catvodopen-index.js.md5",
   "uzn_urls": {
     "root": {
@@ -63,10 +84,10 @@
       "cn": "https://gh-proxy.org/https://raw.githubusercontent.com/tianyue111/tvboxsource/main/uzn/adult_cn/index.js.md5"
     }
   },
-  "uzn_sites_full": 117,
-  "uzn_sites_nonadult": 82,
-  "uzn_sites_adult": 35,
-  "unsupported_spider_sites_removed": 1414,
+  "uzn_sites_full": 116,
+  "uzn_sites_nonadult": 105,
+  "uzn_sites_adult": 11,
+  "unsupported_spider_sites_removed": 1348,
   "disallowed_type_sites_removed": 0,
   "ad_keyword_sites_removed": 10,
   "fuzzy_search_sites_removed": 10
